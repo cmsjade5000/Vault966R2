@@ -26,6 +26,7 @@ anyio==4.15.1 \
     #   -c requirements.lock
     #   fastapi
     #   httpx
+    #   httpx2
     #   starlette
     #   watchfiles
 attrs==26.1.0 \
@@ -94,6 +95,7 @@ h11==0.16.0 \
     # via
     #   -c requirements.lock
     #   httpcore
+    #   httpcore2
     #   uvicorn
 httpcore==1.0.9 \
     --hash=sha256:2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55 \
@@ -101,6 +103,10 @@ httpcore==1.0.9 \
     # via
     #   -c requirements.lock
     #   httpx
+httpcore2==2.18.0 \
+    --hash=sha256:6e41b9eb2ab5ec4a295cdb5aafe829bc927870fea18c08b68a59e38401727486 \
+    --hash=sha256:b1214ec379c7f96d8c7c587fb4d7fe13489c399899705c2f2d99a1a1051d3e18
+    # via httpx2
 httptools==0.8.0 \
     --hash=sha256:0770728beb05094c809b98e814edff5fef69d26ad7d21185f2f6d5884a0ba683 \
     --hash=sha256:0ea897f0c729581ebf72131a438a7932d9b14efef72d75ada966700cac3caaeb \
@@ -161,7 +167,10 @@ httpx==0.28.1 \
     # via
     #   -c requirements.lock
     #   -r requirements.txt
-    #   openapi-python-client
+httpx2==2.18.0 \
+    --hash=sha256:38208e71fc37da11d103abdcfa47811d3c18eb0f4d1bcab87c7734fc8857e9bf \
+    --hash=sha256:a979cb9e0b67d5de238b5abb039f5342c2501fd2d09772843947ebe7bc699601
+    # via openapi-python-client
 idna==3.20 \
     --hash=sha256:a7db850025b95ded1eae8a46181a1a6c56c92c96f0e2b005d9ff8dc0210cab44 \
     --hash=sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
@@ -169,6 +178,7 @@ idna==3.20 \
     #   -c requirements.lock
     #   anyio
     #   httpx
+    #   httpx2
 iniconfig==2.3.0 \
     --hash=sha256:c76315c77db068650d49c5b56314774a7804df16fee4402c1f19d6d15d8c4730 \
     --hash=sha256:f631c04d2c48c52b84d0d0549c99ff3859c98df65b3101406327ecc7d53fbf12
@@ -292,9 +302,9 @@ mypy-extensions==1.1.0 \
     --hash=sha256:1be4cccdb0f2482337c4743e60421de3a356cd97508abadd57d47403e94f5505 \
     --hash=sha256:52e68efc3284861e772bbcd66823fde5ae21fd2fdb51c62a211403730b916558
     # via black
-openapi-python-client==0.29.1 \
-    --hash=sha256:7e05c904fb4840c17b4a9fff05cc53dfd97d45b486d9462ffb7ecf9c98e67e25 \
-    --hash=sha256:9820490a2872dc56ce77ffbdea87f4562dae530a70a7207c66e39315ad20a89e
+openapi-python-client==0.30.0 \
+    --hash=sha256:c0524369c78e4bea2f36dcde8594609e667eb4fab16e8f70d7dc85f2e8c6d767 \
+    --hash=sha256:c9383be7b19d65ba20537d8a1325a162ba737e835034f9e52416fb43bc64e561
     # via -r requirements-dev.txt
 opentelemetry-api==1.45.2 \
     --hash=sha256:2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34 \
@@ -912,6 +922,12 @@ starlette==1.7.0 \
     # via
     #   -c requirements.lock
     #   fastapi
+truststore==0.10.5 \
+    --hash=sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd \
+    --hash=sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c
+    # via
+    #   httpcore2
+    #   httpx2
 typer==0.26.8 \
     --hash=sha256:3512ca79ac5c11113414b36e80281b872884477722440691c89d1112e321a49c \
     --hash=sha256:c244a6bd558886fe3f8780efb6bdd28bb9aff005a94eedebaa5cb32926fe2f7e
@@ -924,6 +940,7 @@ typing-extensions==4.16.0 \
     #   alembic
     #   anyio
     #   fastapi
+    #   httpx2
     #   opentelemetry-api
     #   psycopg
     #   pydantic

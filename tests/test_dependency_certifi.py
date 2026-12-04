@@ -10,6 +10,7 @@ import httpx
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
+from client_py.vault966r2_client.client import Client as GeneratedClient
 from scripts.generate_clients import generate_python_client
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,3 +62,25 @@ def test_regenerated_client_preserves_certifi_minimum(tmp_path):
     assert "2026.7.22" not in specifier
     assert "2026.10.18" not in specifier
     assert "2026.10.19" in specifier
+
+
+def test_generated_client_uses_explicit_certifi_context(monkeypatch):
+    create_context = ssl.create_default_context
+    cafiles = []
+
+    def track_context(*args, **kwargs):
+        cafiles.append(kwargs.get("cafile"))
+        return create_context(*args, **kwargs)
+
+    monkeypatch.setattr(ssl, "create_default_context", track_context)
+    monkeypatch.setenv("SSL_CERT_FILE", "/ignored-when-trust-env-is-disabled")
+    with GeneratedClient(base_url="https://vault.invalid", httpx_args={"trust_env": False}):
+        pass
+    assert certifi.where() in cafiles
+
+
+def test_generated_client_package_declares_its_transport():
+    generated = (ROOT / "client_py" / "pyproject.toml").read_text()
+    dependencies = tomllib.loads(generated)["tool"]["poetry"]["dependencies"]
+    assert "httpx" not in dependencies
+    assert Version(version("httpx2")) in SpecifierSet(dependencies["httpx2"])

@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-import httpx
+import httpx2
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -189,10 +189,10 @@ def test_python_client_parses_documented_error_responses() -> None:
     }
 
     for status_code in (400, 401, 403, 404, 422, 429, 500, 502, 503):
-        response = httpx.Response(
+        response = httpx2.Response(
             status_code,
             json=body,
-            request=httpx.Request("POST", "https://vault.invalid/movies/"),
+            request=httpx2.Request("POST", "https://vault.invalid/movies/"),
         )
         parsed = create_movie_movies_post._parse_response(
             client=generated_client,
@@ -207,11 +207,11 @@ def test_python_client_preserves_csv_success_responses() -> None:
     csv_body = "Title,Year\nAlien,1979\n"
 
     for operation in CSV_CLIENT_OPERATIONS:
-        response = httpx.Response(
+        response = httpx2.Response(
             200,
             text=csv_body,
             headers={"content-type": "text/csv; charset=utf-8"},
-            request=httpx.Request("GET", "https://vault.invalid/example.csv"),
+            request=httpx2.Request("GET", "https://vault.invalid/example.csv"),
         )
         generated_response = operation._build_response(
             client=generated_client,
@@ -226,23 +226,23 @@ def test_python_client_handles_redirects_with_or_without_following() -> None:
     html_body = "<!doctype html><title>Vault 966</title>"
 
     for path, _, redirect_status, _, operation in REDIRECT_OPERATIONS:
-        requests: list[httpx.Request] = []
+        requests: list[httpx2.Request] = []
 
-        def handler(request: httpx.Request) -> httpx.Response:
+        def handler(request: httpx2.Request) -> httpx2.Response:
             requests.append(request)
             if request.url.path == "/followed":
-                return httpx.Response(
+                return httpx2.Response(
                     200,
                     text=html_body,
                     headers={"content-type": "text/html; charset=utf-8"},
                 )
             assert request.url.path == path
-            return httpx.Response(
+            return httpx2.Response(
                 redirect_status,
                 headers={"location": "/followed"},
             )
 
-        transport = httpx.MockTransport(handler)
+        transport = httpx2.MockTransport(handler)
         with GeneratedClient(
             base_url="https://vault.invalid",
             follow_redirects=False,

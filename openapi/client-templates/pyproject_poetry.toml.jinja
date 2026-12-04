@@ -1,4 +1,4 @@
-{# Based on openapi-python-client 0.29.1; preserve the certifi security floor on regeneration. #}
+{# Based on openapi-python-client 0.30.0; preserve the certifi security floor on regeneration. #}
 [tool.poetry]
 name = "{{ project_name }}"
 version = "{{ package_version | in_double_quote_literal }}"
@@ -12,7 +12,7 @@ include = ["{{ package_name }}/py.typed"]
 
 [tool.poetry.dependencies]
 python = "^3.11"
-httpx = ">=0.23.1,<0.29.0"
+httpx2 = ">=2.13.1,<3"
 attrs = ">=22.2.0"
 # GHSA-6q48-6c7w-9gw2; 2026.10.19 retains unaffected emSign roots.
 certifi = ">=2026.10.19"
