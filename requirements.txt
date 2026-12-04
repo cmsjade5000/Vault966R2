@@ -1,6 +1,6 @@
-fastapi==0.163.2
+fastapi==0.165.0
 uvicorn[standard]==0.54.0
-pydantic==2.14.3
+pydantic==2.14.4
 pydantic-settings==2.16.3
 SQLAlchemy==2.1.8
 alembic==1.20.1
@@ -11,5 +11,5 @@ Pillow==13.0.0
 psycopg[binary]==3.3.9
 pgvector==0.5.1
 Jinja2==3.1.6
-python-multipart==0.0.32
+python-multipart==0.0.34
 defusedxml==0.7.1
