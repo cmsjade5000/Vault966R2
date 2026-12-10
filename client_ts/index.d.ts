@@ -1580,12 +1580,18 @@ export interface components {
         };
         /** Body_upload_first_import_snapshot_ui_first_import_upload_post */
         Body_upload_first_import_snapshot_ui_first_import_upload_post: {
-            /** Source File */
+            /**
+             * Source File
+             * Format: binary
+             */
             source_file: string;
         };
         /** Body_upload_source_snapshot_ui_source_sync_upload_post */
         Body_upload_source_snapshot_ui_source_sync_upload_post: {
-            /** Source File */
+            /**
+             * Source File
+             * Format: binary
+             */
             source_file: string;
         };
         /**

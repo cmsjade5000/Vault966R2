@@ -348,6 +348,7 @@
         "properties": {
           "source_file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Source File",
             "type": "string"
           }
@@ -362,6 +363,7 @@
         "properties": {
           "source_file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Source File",
             "type": "string"
           }
