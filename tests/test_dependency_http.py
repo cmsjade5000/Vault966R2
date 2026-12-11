@@ -158,7 +158,9 @@ async def app(scope, receive, send):
                 _wait_for_probe(process, log_path, lambda: (tmp_path / "request-started").exists())
                 process.terminate()
                 _wait_for_probe(
-                    process, log_path, lambda: "Waiting for connections to close" in log_path.read_text()
+                    process,
+                    log_path,
+                    lambda: "Waiting for connections to close" in log_path.read_text(),
                 )
                 (tmp_path / "release-response").touch()
                 chunks = []
