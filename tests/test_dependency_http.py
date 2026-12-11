@@ -102,12 +102,22 @@ def test_websocket_survives_http_keepalive(uvicorn_probe):
         assert client.recv(timeout=3) == "still connected"
 
 
+def _wait_for_probe(process, log_path, predicate):
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        if process.poll() is not None:
+            pytest.fail(log_path.read_text())
+        time.sleep(0.02)
+    pytest.fail(f"Timed out waiting for server state:\n{log_path.read_text()}")
+
+
 @pytest.mark.parametrize("http_impl", ["auto", "h11"])
 def test_sigterm_finishes_active_response_and_closes_connection(tmp_path, http_impl):
     # Delay response headers until shutdown is in progress, so the server must
     # advertise connection closure and deliver every byte before it exits.
-    (tmp_path / "shutdown_probe.py").write_text(
-        """import asyncio
+    (tmp_path / "shutdown_probe.py").write_text("""import asyncio
 from pathlib import Path
 
 async def app(scope, receive, send):
@@ -119,8 +129,7 @@ async def app(scope, receive, send):
                 "headers": [(b"content-length", str(len(body)).encode())]})
     await send({"type": "http.response.body", "body": body[:32768], "more_body": True})
     await send({"type": "http.response.body", "body": body[32768:]})
-"""
-    )
+""")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -143,22 +152,14 @@ async def app(scope, receive, send):
     with log_path.open("w") as log:
         process = subprocess.Popen(args, cwd=tmp_path, stdout=log, stderr=log)
         try:
-            def wait_for(predicate):
-                deadline = time.monotonic() + 5
-                while time.monotonic() < deadline:
-                    if predicate():
-                        return
-                    if process.poll() is not None:
-                        pytest.fail(log_path.read_text())
-                    time.sleep(0.02)
-                pytest.fail(f"Timed out waiting for server state:\n{log_path.read_text()}")
-
-            wait_for(lambda: "Uvicorn running on" in log_path.read_text())
+            _wait_for_probe(process, log_path, lambda: "Uvicorn running on" in log_path.read_text())
             with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
                 client.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
-                wait_for(lambda: (tmp_path / "request-started").exists())
+                _wait_for_probe(process, log_path, lambda: (tmp_path / "request-started").exists())
                 process.terminate()
-                wait_for(lambda: "Waiting for connections to close" in log_path.read_text())
+                _wait_for_probe(
+                    process, log_path, lambda: "Waiting for connections to close" in log_path.read_text()
+                )
                 (tmp_path / "release-response").touch()
                 chunks = []
                 while chunk := client.recv(65536):
