@@ -30,10 +30,10 @@
 
   <nav class="health-section-nav page-shell" aria-label="Vault Health sections">
     <a href="#overview">Overview</a>
-    <a href="#metadata-maintenance">Metadata maintenance</a>
     <a href="#review-workbench">Review workbench <span>{{ total_review_count }}</span></a>
-    <a href="/ui/movies/health/missing">Missing details</a>
-    <a href="#source-synchronization">Source sync</a>
+    <a href="/ui/movies/health/missing">Catalog quality</a>
+    <a href="#source-synchronization">Source imports</a>
+    {% if can_manage_health %}<a href="#metadata-maintenance">Advanced maintenance</a>{% endif %}
   </nav>
 
   <div id="overview">
@@ -47,7 +47,7 @@
     <summary class="source-health__summary">
       <div>
         <span class="review-vault-id">Collection source</span>
-        <h2>Source synchronization</h2>
+        <h2>Source imports</h2>
         <p>
           {% if latest_source_snapshot %}
             {{ latest_source_summary.rows }} rows ·
@@ -186,7 +186,7 @@
       <summary class="source-health__summary">
         <div>
           <span class="review-vault-id">Collection source</span>
-          <h2>Source synchronization</h2>
+          <h2>Source imports</h2>
           <p>{% if latest_source_snapshot %}{{ latest_source_summary.rows }} rows{% else %}No confirmed collection source{% endif %}</p>
         </div>
         <span class="source-health__toggle" aria-hidden="true"></span>

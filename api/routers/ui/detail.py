@@ -102,32 +102,6 @@ def _pick_diverse(similar, *, limit: int, used_ids: set[int]) -> list:
     return picks
 
 
-def _build_reason_tags(base_genres: list[str], base_year: int | None, item) -> list[str]:
-    tags: list[str] = []
-    base_set = {label.lower() for label in base_genres if label}
-    item_genres = [label for label in getattr(item, "genres", []) if label]
-    shared = [label for label in item_genres if label.lower() in base_set]
-    if shared:
-        tags.append(shared[0])
-    elif item_genres:
-        tags.append(item_genres[0])
-
-    imdb_rating = getattr(item, "imdb_rating", None)
-    if isinstance(imdb_rating, (int, float)) and imdb_rating >= 8.0:
-        tags.append(f"IMDb {imdb_rating:.1f}")
-
-    if len(tags) < 2:
-        rt_score = getattr(item, "rt_score", None)
-        if isinstance(rt_score, (int, float)) and rt_score >= 90:
-            tags.append(f"RT {int(rt_score)}%")
-
-    if len(tags) < 2 and base_year and getattr(item, "year", None):
-        if abs(base_year - item.year) <= 5:  # type: ignore[operator]
-            tags.append("Same era")
-
-    return tags[:2]
-
-
 @router.get(
     "/ui/movies/review",
     status_code=status.HTTP_302_FOUND,
@@ -198,7 +172,7 @@ def movie_detail(
         item for item in (detail.collection_lineup or []) if item.id not in collection_untrusted_ids
     ]
     lineup_ids = {item.id for item in collection_lineup if item.id}
-    more_like = _pick_diverse(similar_list, limit=6, used_ids=set(lineup_ids))
+    more_like = _pick_diverse(similar_list, limit=4, used_ids=set(lineup_ids))
 
     preference_ids = (
         [detail.id]
@@ -213,12 +187,6 @@ def movie_detail(
     similar_preferences = {
         item_id: preferences.get(item_id, {}) for item_id in preference_ids if item_id != detail.id
     }
-    similar_reasons = {
-        item.id: _build_reason_tags(detail.genres, detail.year, item)
-        for item in more_like
-        if item.id
-    }
-
     response = TEMPLATES.TemplateResponse(
         request,
         "movie_detail.html",
@@ -238,7 +206,6 @@ def movie_detail(
             "movie_watchlist": pref.get("watchlist", False),
             "collection_preferences": collection_preferences,
             "similar_preferences": similar_preferences,
-            "similar_reasons": similar_reasons,
             "more_like": more_like,
             "source_provenance": source_provenance_for_movie(db, detail.id),
             "flag_reasons": FLAG_REASONS,

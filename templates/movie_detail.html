@@ -124,22 +124,39 @@
           {% endif %}
         </div>
         {% endif %}
-        <div class="badge-links">
-          {% if movie.imdb_id %}
-          <a
-            class="badge-link detail-pill detail-pill--source detail-pill--interactive"
-            href="https://www.imdb.com/title/{{ movie.imdb_id }}/"
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            <span>IMDb</span>
-          </a>
-          {% endif %}
-          {% if movie.tmdb_id %}
-          <a class="badge-link detail-pill detail-pill--source detail-pill--interactive" href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}" target="_blank" rel="noreferrer noopener">
-            <span>TMDb</span>
-          </a>
-          {% endif %}
+        <div class="detail-hero-actions">
+          <div class="preference-actions" role="group" aria-label="Movie preferences">
+            <button
+              type="button"
+              class="preference-icon{% if movie_liked %} is-active{% endif %}"
+              data-preference-button
+              data-preference-type="like"
+              data-movie-id="{{ movie.id }}"
+              data-movie-title="{{ movie.title | display_title }}"
+              aria-label="{{ 'Unlike' if movie_liked else 'Like' }} {{ movie.title | display_title }}"
+              title="Like"
+              aria-pressed="{{ 'true' if movie_liked else 'false' }}"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21.2l7.8-7.7 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"></path>
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="preference-icon{% if movie_watchlist %} is-active{% endif %}"
+              data-preference-button
+              data-preference-type="watchlist"
+              data-movie-id="{{ movie.id }}"
+              data-movie-title="{{ movie.title | display_title }}"
+              aria-label="{{ 'Remove' if movie_watchlist else 'Add' }} {{ movie.title | display_title }} {{ 'from' if movie_watchlist else 'to' }} watchlist"
+              title="Watchlist"
+              aria-pressed="{{ 'true' if movie_watchlist else 'false' }}"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"></path>
+              </svg>
+            </button>
+          </div>
           {% if movie.tmdb_id or movie.trailer_available %}
           <div
             class="trailer-action"
@@ -164,45 +181,13 @@
           </div>
           {% endif %}
         </div>
-        <div class="preference-actions" aria-label="Movie preferences">
-          <button
-            type="button"
-            class="preference-icon{% if movie_liked %} is-active{% endif %}"
-            data-preference-button
-            data-preference-type="like"
-            data-movie-id="{{ movie.id }}"
-            data-movie-title="{{ movie.title | display_title }}"
-            aria-label="{{ 'Unlike' if movie_liked else 'Like' }} {{ movie.title | display_title }}"
-            title="Like"
-            aria-pressed="{{ 'true' if movie_liked else 'false' }}"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21.2l7.8-7.7 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"></path>
-            </svg>
-          </button>
-          <button
-            type="button"
-            class="preference-icon{% if movie_watchlist %} is-active{% endif %}"
-            data-preference-button
-            data-preference-type="watchlist"
-            data-movie-id="{{ movie.id }}"
-            data-movie-title="{{ movie.title | display_title }}"
-            aria-label="{{ 'Remove' if movie_watchlist else 'Add' }} {{ movie.title | display_title }} {{ 'from' if movie_watchlist else 'to' }} watchlist"
-            title="Watchlist"
-            aria-pressed="{{ 'true' if movie_watchlist else 'false' }}"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"></path>
-            </svg>
-          </button>
-        </div>
       </div>
     </div>
 
     <div class="sections">
-      {% if movie.imdb_rating or movie.rt_score or movie.languages_display or movie.countries_display or movie.collection or movie.top_billed %}
+      {% if movie.imdb_rating or movie.rt_score or movie.languages_display or movie.countries_display or movie.collection or movie.top_billed or movie.imdb_id or movie.tmdb_id %}
       <section class="section-card">
-        <h2>At a glance</h2>
+        <h2>Ratings &amp; Sources</h2>
         <div class="glance-grid">
           {% if movie.top_billed %}
           <div class="glance-item">
@@ -223,7 +208,7 @@
           {% if movie.imdb_rating %}
           <div class="glance-item">
             <span class="glance-label">IMDb</span>
-            <span>{{ '%.1f'|format(movie.imdb_rating) }}/10 {% if movie.imdb_votes %}(votes: {{ movie.imdb_votes }}){% endif %}</span>
+            <span>{{ '%.1f'|format(movie.imdb_rating) }}/10 {% if movie.imdb_votes %}({{ "{:,}".format(movie.imdb_votes) }} {{ "vote" if movie.imdb_votes == 1 else "votes" }}){% endif %}</span>
           </div>
           {% endif %}
           {% if movie.rt_score %}
@@ -248,6 +233,28 @@
           <div class="glance-item">
             <span class="glance-label">Collection</span>
             <span>{{ movie.collection }}</span>
+          </div>
+          {% endif %}
+          {% if movie.imdb_id or movie.tmdb_id %}
+          <div class="glance-item">
+            <span class="glance-label">Sources</span>
+            <div class="badge-links">
+              {% if movie.imdb_id %}
+              <a
+                class="badge-link detail-pill detail-pill--source detail-pill--interactive"
+                href="https://www.imdb.com/title/{{ movie.imdb_id }}/"
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                <span>IMDb</span>
+              </a>
+              {% endif %}
+              {% if movie.tmdb_id %}
+              <a class="badge-link detail-pill detail-pill--source detail-pill--interactive" href="https://www.themoviedb.org/movie/{{ movie.tmdb_id }}" target="_blank" rel="noreferrer noopener">
+                <span>TMDb</span>
+              </a>
+              {% endif %}
+            </div>
           </div>
           {% endif %}
         </div>
@@ -387,15 +394,13 @@
     <section class="section-card section-card--wide detail-recs detail-recs--more">
       <header class="detail-recs__header">
         <h2>
-          {% if movie_liked %}Because you liked {{ movie.title | display_title }}{% else %}More like this{% endif %}
+          {% if movie_liked %}Because You Liked {{ movie.title | display_title }}{% else %}More Like This{% endif %}
         </h2>
-        <p>Similar energy from the vault, ready for the queue.</p>
       </header>
       <div class="library-grid" role="list">
         {% for rec in more_like %}
         {% set pref = similar_preferences.get(rec.id, {}) %}
-        {% set reasons = similar_reasons.get(rec.id, []) %}
-        {{ movie_card(rec, pref.get('liked'), pref.get('watchlist'), reasons, role="listitem", placeholder="🍿", show_rating=false) }}
+        {{ movie_card(rec, pref.get('liked'), pref.get('watchlist'), rec.genres, role="listitem", show_rating=false) }}
         {% endfor %}
       </div>
     </section>
