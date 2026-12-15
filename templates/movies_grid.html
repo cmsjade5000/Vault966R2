@@ -230,7 +230,7 @@
       <div class="library-grid" data-results-grid aria-label="Movie results">
         {% for movie in movies %}
         {% set genre_labels = movie.genre_display if movie.genre_display is defined else [] %}
-        {{ movie_card(movie, movie.liked, movie.watchlist, genre_labels, event_context="library_grid", show_review=true, return_to=library_return_to) }}
+        {{ movie_card(movie, movie.liked, movie.watchlist, genre_labels, event_context="library_grid", show_review=true, show_rating=false, return_to=library_return_to) }}
         {% endfor %}
       </div>
       {% else %}

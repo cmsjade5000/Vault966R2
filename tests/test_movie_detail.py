@@ -247,7 +247,9 @@ def test_movie_detail_template(client: TestClient, detail_movie_setup):
     assert "detail-rec-card" not in html
     assert "Pair with this" not in html
     assert "detail-recs--universe" not in html
-    assert "More like this" in html
+    assert "More Like This" in html
+    assert "Similar energy from the vault" not in html
+    assert "(123,456 votes)" in html
     assert "data-flag-dialog" in html
     assert "data-flag-form" in html
     assert "Flag for review" in html
@@ -258,12 +260,13 @@ def test_movie_detail_template(client: TestClient, detail_movie_setup):
         '<div class="hero-meta">',
         1,
     )[0]
-    badge_links = html.split('<div class="badge-links">', 1)[1].split(
-        '<div class="preference-actions"',
-        1,
+    actions = html.split('<div class="detail-hero-actions">', 1)[1].split(
+        '<div class="sections">', 1
     )[0]
+    assert actions.index('data-preference-type="like"') < actions.index('data-preference-type="watchlist"')
+    assert actions.index('data-preference-type="watchlist"') < actions.index('data-trailer-action')
     assert "data-trailer-action" not in poster_shell
-    assert "data-trailer-action" in badge_links
+    assert "data-trailer-action" in actions
     trailer_action = html.split('class="trailer-action"', 1)[1].split(">", 1)[0]
     assert "hidden" in trailer_action
     assert "https://www.youtube-nocookie.com/embed/" not in html
@@ -439,11 +442,14 @@ def test_movie_detail_template_shows_cached_trailer_pill(client: TestClient, det
     assert "Play Trailer" in html
     assert 'class="trailer-action"' in html
     assert "data-trailer-action" in html
-    badge_links = html.split('<div class="badge-links">', 1)[1].split(
-        '<div class="preference-actions"',
-        1,
+    actions = html.split('<div class="detail-hero-actions">', 1)[1].split(
+        '<div class="sections">', 1
     )[0]
-    assert badge_links.index("TMDb") < badge_links.index("Play Trailer")
+    assert actions.index('data-preference-type="like"') < actions.index('data-preference-type="watchlist"')
+    assert actions.index('data-preference-type="watchlist"') < actions.index('data-trailer-action')
+    assert "Play Trailer" in actions
+    assert "TMDb" not in actions
+    assert 'href="https://www.themoviedb.org/movie/999999"' in html
     trailer_action = html.split('class="trailer-action"', 1)[1].split(">", 1)[0]
     assert "hidden" not in trailer_action
     assert 'data-trailer-embed-url="https://www.youtube-nocookie.com/embed/cached_123"' in html
@@ -553,3 +559,26 @@ def test_movie_detail_handles_invalid_role_type(client: TestClient, detail_movie
 
     resp = client.get(f"/movies/{movie_id}/detail")
     assert resp.status_code == 200
+
+def test_recommendation_shelf_is_limited_to_four_tiles(client, detail_movie_setup):
+    for db in _db_session(client):
+        genre = db.query(Genre).filter(Genre.name == "Cyberpunk").one()
+        for index in range(7):
+            db.add(
+                Movie(
+                    title=f"Synthetic Similar Film {index}",
+                    year=2010 + index,
+                    runtime=118,
+                    imdb_id=f"tt{7700000 + index}",
+                    tmdb_id=770000 + index,
+                    genres=[genre],
+                )
+            )
+        db.commit()
+
+    page = client.get(f"/ui/movies/{detail_movie_setup}")
+    assert page.status_code == 200
+    shelf = page.text.split('detail-recs--more">', 1)[1].split("</section>", 1)[0]
+    assert shelf.count('role="listitem"') == 4
+    assert "Cyberpunk" in shelf
+    assert "IMDb " not in shelf

@@ -715,9 +715,9 @@ def test_health_page_uses_vault_health_title_and_prioritizes_metrics(
     assert "Open decisions" in response.text
     assert "New additions" in response.text
     assert "Outdated fields" in response.text
-    assert "Metadata maintenance" in response.text
-    assert 'href="#metadata-maintenance">Metadata maintenance</a>' in response.text
-    assert "Run full metadata maintenance" in response.text
+    assert "Advanced maintenance" in response.text
+    assert 'href="#metadata-maintenance">Advanced maintenance</a>' in response.text
+    assert "Run full metadata maintenance" not in response.text
     assert "This does not accept source rows" in response.text
     assert "Preview counts are read-only" in response.text
     assert "Checking API access" in response.text
@@ -734,7 +734,7 @@ def test_health_page_uses_vault_health_title_and_prioritizes_metrics(
     assert "Review workbench" in response.text
     assert 'href="/ui/movies/health/missing"' in response.text
     assert "View missing details" in response.text
-    assert "Source synchronization" in response.text
+    assert "Source imports" in response.text
     assert "Add one movie" in response.text
     assert "Add to Vault" in response.text
     assert "data-source-manual-add" in response.text

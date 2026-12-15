@@ -26,7 +26,7 @@
 
   .detail-wrapper {
     position: relative;
-    margin: -80px auto 0;
+    margin: -104px auto 0;
     padding: clamp(0.2rem, 1.8vw, 0.6rem) clamp(1rem, 6vw, 4rem) clamp(2.25rem, 6vw, 3.5rem);
     max-width: var(--shell-max);
     width: 100%;
@@ -859,7 +859,7 @@
   }
 
   .sections {
-    margin-top: 3rem;
+    margin-top: clamp(1.25rem, 2.5vw, 2rem);
     display: grid;
     gap: clamp(2rem, 4vw, 3rem);
   }
@@ -1051,11 +1051,39 @@
     margin-top: 0.75rem;
   }
 
-  .preference-actions {
+  .detail-hero-actions {
     display: flex;
-    gap: 0.5rem;
+    align-items: center;
     flex-wrap: wrap;
-    margin-top: 0.6rem;
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.8rem;
+  }
+
+  .detail-hero-actions .preference-actions {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  .detail-hero-actions .preference-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    touch-action: manipulation;
+  }
+
+  .detail-hero-actions .preference-icon:not(.is-active):not(:hover):not(:focus-visible) {
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+
+  .detail-hero-actions .trailer-pill {
+    min-height: 44px;
+    padding-inline: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .glance-item .badge-links {
+    margin-top: 0;
   }
 
   .badge-link {
@@ -1231,7 +1259,7 @@
     }
 
     .detail-wrapper {
-      margin-top: -150px;
+      margin-top: -170px;
     }
 
     .hero {
@@ -1279,7 +1307,7 @@
     }
 
     .detail-wrapper {
-      margin-top: -120px;
+      margin-top: -140px;
       padding: 0 1.1rem 2.5rem;
     }
 
@@ -1398,3 +1426,9 @@
       transition: none;
     }
   }
+
+@media (min-width: 1200px) {
+  .detail-recs--more > .library-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
