@@ -263,8 +263,10 @@ def test_movie_detail_template(client: TestClient, detail_movie_setup):
     actions = html.split('<div class="detail-hero-actions">', 1)[1].split(
         '<div class="sections">', 1
     )[0]
-    assert actions.index('data-preference-type="like"') < actions.index('data-preference-type="watchlist"')
-    assert actions.index('data-preference-type="watchlist"') < actions.index('data-trailer-action')
+    assert actions.index('data-preference-type="like"') < actions.index(
+        'data-preference-type="watchlist"'
+    )
+    assert actions.index('data-preference-type="watchlist"') < actions.index("data-trailer-action")
     assert "data-trailer-action" not in poster_shell
     assert "data-trailer-action" in actions
     trailer_action = html.split('class="trailer-action"', 1)[1].split(">", 1)[0]
@@ -445,8 +447,10 @@ def test_movie_detail_template_shows_cached_trailer_pill(client: TestClient, det
     actions = html.split('<div class="detail-hero-actions">', 1)[1].split(
         '<div class="sections">', 1
     )[0]
-    assert actions.index('data-preference-type="like"') < actions.index('data-preference-type="watchlist"')
-    assert actions.index('data-preference-type="watchlist"') < actions.index('data-trailer-action')
+    assert actions.index('data-preference-type="like"') < actions.index(
+        'data-preference-type="watchlist"'
+    )
+    assert actions.index('data-preference-type="watchlist"') < actions.index("data-trailer-action")
     assert "Play Trailer" in actions
     assert "TMDb" not in actions
     assert 'href="https://www.themoviedb.org/movie/999999"' in html
@@ -559,6 +563,7 @@ def test_movie_detail_handles_invalid_role_type(client: TestClient, detail_movie
 
     resp = client.get(f"/movies/{movie_id}/detail")
     assert resp.status_code == 200
+
 
 def test_recommendation_shelf_is_limited_to_four_tiles(client, detail_movie_setup):
     for db in _db_session(client):

@@ -102,7 +102,6 @@ def _pick_diverse(similar, *, limit: int, used_ids: set[int]) -> list:
     return picks
 
 
-
 @router.get(
     "/ui/movies/review",
     status_code=status.HTTP_302_FOUND,
