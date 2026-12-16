@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 import re
 
 from sqlalchemy.orm import Session, load_only, selectinload
@@ -24,6 +25,13 @@ class Film:
     tags: frozenset[str]
     text: str
     astronaut_evidence: str | None
+    alien_evidence: bool = False
+    plot: str = ""
+    keywords: tuple[str, ...] = ()
+
+    @cached_property
+    def themes(self) -> frozenset[str]:
+        return theme_evidence(self.plot, self.keywords)
 
 
 _ASTRONAUT = re.compile(r"\b(?:astronauts?|cosmonauts?|taikonauts?)\b", re.I)
@@ -52,6 +60,116 @@ def astronaut_subject(plot, keywords):
         if _SPACE_CREW.search(clause):
             return "Space mission crew"
     return None
+
+
+_ALIEN_KEYWORD = re.compile(
+    r"(?:aliens?|extraterrestrials?|extraterrestrial (?:life|beings?|species)|"
+    r"alien (?:invasions?|encounters?|creatures?|life(?: forms?)?|species|civilizations?))",
+    re.I,
+)
+_ALIEN_PLOT = re.compile(
+    r"\b(?:extraterrestrial (?:life(?: forms?)?|beings?|species|civilizations?|visitors?)|"
+    r"alien (?:invasions?|encounters?|creatures?|life(?: forms?)?|species|civilizations?|visitors?|predators?)|"
+    r"(?:hostile|friendly|benevolent|malevolent|invading) aliens?|"
+    r"aliens? (?:from (?:outer space|another planet)|invad(?:e|es|ed|ing) (?:Earth|the planet))|"
+    r"(?:encounters?|fights?|battle|battles|befriends?) (?:a |an |the )?(?:aliens?|extraterrestrials?)(?=[,.!?;]|$| (?:who|that|and|on|in|from)\b))\b",
+    re.I,
+)
+
+
+def alien_subject(plot, keywords):
+    for word in keywords:
+        if isinstance(word, str) and _ALIEN_KEYWORD.fullmatch(word.strip().replace("-", " ")):
+            return True
+    for match in _ALIEN_PLOT.finditer(plot):
+        before = re.split(r"[.!?;]", plot[max(0, match.start() - 64) : match.start()])[-1]
+        if re.search(r"\b(?:no|not|without|never|denies?|pretends?)\b", before, re.I):
+            continue
+        return True
+    return False
+
+
+# Exact curated keywords or explicit synopsis phrases. A title alone is not evidence.
+THEMES = {
+    "haunted_house": (
+        "Haunted house",
+        r"haunted (?:houses?|mansions?|homes?|estates?|hotels?)|(?:house|mansion|home|estate|hotel) (?:is |was )?haunted",
+    ),
+    "ghost": (
+        "Ghosts",
+        r"ghosts?|ghost stories|ghost story|vengeful spirits?|restless spirits?|supernatural haunting",
+    ),
+    "supernatural": (
+        "Supernatural theme",
+        r"supernatural|supernatural (?:forces?|events?|horror|powers?|entities|phenomena)|paranormal(?: (?:activity|investigation|events?|phenomena))?|demonic possession",
+    ),
+    "zombie": ("Zombies", r"zombies?|zombie (?:apocalypse|outbreak|horror)"),
+    "vampire": ("Vampires", r"vampires?|vampirism|vampire (?:clans?|hunters?)"),
+    "slasher": (
+        "Slasher",
+        r"slashers?|slasher (?:films?|horror)|masked killer (?:stalks|targets|hunts)",
+    ),
+    "serial_killer": ("Serial killer", r"serial killers?|serial murders?"),
+    "time_travel": (
+        "Time travel",
+        r"time travel(?:ling|ing)?|time machines?|time loops?|travel(?:s|ed|led|ing|ling)? (?:back |forward )?(?:in|through) time|travels? back to (?:the past|[12][0-9]{3})",
+    ),
+    "dystopian": (
+        "Dystopian setting",
+        r"dystopi(?:a|an)(?: (?:future|society|world|setting))?|totalitarian (?:future|society|regime)",
+    ),
+    "robot": ("Robots", r"robots?|androids?|cyborgs?|robotics"),
+    "monster": (
+        "Monsters",
+        r"giant monsters?|sea monsters?|movie monsters?|monster movies?|kaiju|creature features?|(?:a|the) (?:terrifying|deadly|giant|prehistoric) (?:creature|monster)",
+    ),
+    "spoof": ("Spoof or parody", r"spoofs?|parod(?:y|ies)|film parody|movie spoof|genre spoof"),
+}
+_THEME_PATTERNS = {k: re.compile(r"\b(?:" + v + r")\b", re.I) for k, (_, v) in THEMES.items()}
+_THEME_NEGATION = re.compile(
+    r"\b(?:no|not|without|never|pretends?|alleged|rumored|supposedly)\b", re.I
+)
+_THEME_FIGURATIVE = {
+    "ghost": re.compile(
+        r"\bghosts? (?:of (?:his|her|their|the) past|towns?|writers?|protocol|ships?)\b|\bghost (?:story )?metaphor\b",
+        re.I,
+    ),
+    "robot": re.compile(r"\bandroid (?:phones?|apps?|devices?|operating system)\b", re.I),
+    "vampire": re.compile(r"\bvampire bats?\b", re.I),
+    "zombie": re.compile(r"\bzombie (?:companies?|firms?|debt)\b", re.I),
+}
+
+
+def theme_evidence(plot, keywords):
+    plot = plot.replace("-", " ")
+    keys = [word.strip().replace("-", " ") for word in keywords if isinstance(word, str)]
+    found = set()
+    for key, pattern in _THEME_PATTERNS.items():
+        if any(pattern.fullmatch(word) for word in keys):
+            found.add(key)
+            continue
+        # Labels like "slasher" and "spoof" can describe the film itself in
+        # keywords; in a plot they may merely describe a film the characters watch.
+        text = _THEME_FIGURATIVE[key].sub(" ", plot) if key in _THEME_FIGURATIVE else plot
+        if key in {"slasher", "spoof", "monster"}:
+            # Use explicit plot evidence only for these three.
+            plot_pattern = {
+                "slasher": r"^masked killer ",
+                "spoof": r"(?!)",
+                "monster": r"^(?:a |the |giant |sea |kaiju)",
+            }[key]
+        else:
+            plot_pattern = r"^"
+        for match in pattern.finditer(text):
+            if not re.match(plot_pattern, match.group(), re.I):
+                continue
+            before = re.split(r"[.!?;:]", text[max(0, match.start() - 60) : match.start()])[-1]
+            if not _THEME_NEGATION.search(before):
+                found.add(key)
+                break
+    if "haunted_house" in found:
+        found.add("supernatural")
+    return frozenset(found)
 
 
 def catalog(db: Session, ids=None):
@@ -95,6 +213,9 @@ def catalog(db: Session, ids=None):
             frozenset(tags),
             ((m.plot or "")[:10000] + "\n" + words[:5000]).lower().replace("-", " "),
             astronaut_subject((m.plot or "")[:10000], keywords[:150]),
+            alien_subject((m.plot or "")[:10000], keywords[:150]),
+            (m.plot or "")[:10000],
+            tuple(x for x in keywords[:150] if isinstance(x, str)),
         )
 
 
@@ -156,8 +277,17 @@ ALIASES = {
     "whiteouts": "whiteout",
     "astronauts": "astronaut",
     "animated": "animation",
+    "aliens": "alien",
+    "extraterrestrial": "alien",
+    "extraterrestrials": "alien",
     "romance": "romantic",
     "lighthearted": "light",
+    **{k + "s": k for k in ("vampire", "ghost", "robot", "monster")},
+    "zombies": "zombie",
+    "paranormal": "supernatural",
+    "dystopia": "dystopian",
+    "parody": "spoof",
+    "slashers": "slasher",
 }
 # Only absorb locative wording immediately attached to a known setting.
 # Bare "at", "country", "estate" and other qualifiers must still be parsed.
@@ -178,6 +308,21 @@ _PHRASES = {
     "who dunnit": "whodunit",
     "snow storm": "snowstorm",
     "white out": "whiteout",
+    **{
+        phrase: key
+        for phrase, key in (
+            ("haunted house", "haunted_house"),
+            ("haunted houses", "haunted_house"),
+            ("serial killer", "serial_killer"),
+            ("serial killers", "serial_killer"),
+            ("time travel", "time_travel"),
+            ("time loop", "time_travel"),
+            ("time loops", "time_travel"),
+            ("monster movie", "monster"),
+            ("monster movies", "monster"),
+            ("creature feature", "monster"),
+        )
+    },
 }
 _PHRASE = re.compile(r"\b(?:" + "|".join(_PHRASES) + r")\b")
 _NEGATED = re.compile(
@@ -192,6 +337,16 @@ TIME = re.compile(
     r"\b(under|less than|shorter than|at most|up to|no more than|max|over|at least) (one|two|three|an|a|\d{1,4}) (minutes?|mins?|hours?|hrs?)\b"
 )
 YEAR = re.compile(r"\b(before|after|from|since|in) (\d{4})\b")
+_DECADE = re.compile(r"\b(?:(?:from|in) (?:the )?|the )?((?:19|20)?[0-9]0)s\b")
+_SPOKEN_DECADES = {
+    "fifties": 1950,
+    "sixties": 1960,
+    "seventies": 1970,
+    "eighties": 1980,
+    "nineties": 1990,
+    "aughts": 2000,
+}
+_SPOKEN_DECADE = re.compile(r"\bthe (" + "|".join(_SPOKEN_DECADES) + r")\b")
 GORE = re.compile(
     r"\b(?:verified )?(no gore|gore free|low gore|not too gory|minimal gore|high gore|moderate gore)\b"
 )
@@ -212,7 +367,10 @@ def parse(q):
         r"at most \1 \2",
         q,
     )
+    q = re.sub(r"(?<=\d)(?=(?:mins?|minutes?|hrs?|hours?)\b)", " ", q)
     take(TIME, "time")
+    q = _SPOKEN_DECADE.sub(lambda m: f"{_SPOKEN_DECADES[m[1]]}s", q)
+    take(_DECADE, "decade")
     take(YEAR, "year")
     take(CERT, "cert")
     # An explicit verification condition overrides an otherwise soft preference.
@@ -233,7 +391,12 @@ def parse(q):
         if token in FILL:
             continue
         key = ALIASES.get(token, token)
-        if key not in {"astronaut", "con_or_heist"} and key not in TAGS and key not in TEXT:
+        if (
+            key not in {"astronaut", "alien", "con_or_heist"}
+            and key not in TAGS
+            and key not in TEXT
+            and key not in THEMES
+        ):
             return None
         if key not in concepts:
             concepts.append(key)
@@ -254,6 +417,12 @@ def constraint(f, rule):
             else n > bound if op == "over" else n >= bound if op == "at least" else n <= bound
         )
         return f"{n} min" if ok else None
+    if key == "decade":
+        digits = args[0]
+        start = int(digits) + (
+            1900 if len(digits) == 2 and int(digits) >= 30 else 2000 if len(digits) == 2 else 0
+        )
+        return str(f.year) if f.year and start <= f.year < start + 10 else None
     if key == "year":
         op, num = args
         n = f.year
@@ -287,6 +456,8 @@ def constraint(f, rule):
 
 
 def evidence(f, key):
+    if key in THEMES:
+        return THEMES[key][0] if key in f.themes else None
     if key == "con_or_heist":
         return evidence(f, "heist") or evidence(f, "con")
     if key == "con":
@@ -295,6 +466,8 @@ def evidence(f, key):
         r"\b(?:plot twists?|twisty|twists and turns|double cross)\b", f.text
     ):
         return "Twisty"
+    if key == "alien":
+        return "Extraterrestrial theme" if f.alien_evidence else None
     if key == "astronaut":
         return f.astronaut_evidence
     if key in TAGS:
@@ -446,14 +619,29 @@ def search(db: Session, text: str, *, without_ending: bool = False):
     )
     if comparison:
         return historical_alternative(db, comparison[1])
+    films = None
+    simple_comparison = re.fullmatch(
+        r"(?:movies? |films? |something )?(?:like|similar to) (.{1,160})", q
+    )
+    if simple_comparison:
+        films = list(catalog(db))
+        refs = [f for f in films if _normalize(f.title) == simple_comparison[1]]
+        if len(refs) == 1:
+            return similar_movies(refs[0], films)
     plan = parse(q)
     if plan is None:
+        if re.search(r"\b(?:no|without|avoid) (?:any )?jump scares?\b", q):
+            return message(
+                "unsupported",
+                "Vault doesn’t track jump scares, so I can’t promise a film has none.",
+            )
         if re.search(r"\b(like|without|except|avoid|not|no|similar)\b", q):
             return message(
                 "unsupported",
                 "I can’t verify that comparison or exclusion. Try a genre and a time limit.",
             )
-    films = list(catalog(db))
+    if films is None:
+        films = list(catalog(db))
     exact = [f for f in films if f.title.casefold() == text.strip().casefold()]
     if not exact and (plan is None or not any(plan)):
         return message(
@@ -461,6 +649,60 @@ def search(db: Session, text: str, *, without_ending: bool = False):
         )
     filters, concepts = ([], []) if exact else plan
     return _matches(q, exact or films, filters, concepts)
+
+
+def similar_movies(anchor, films):
+    # Broad genre alone isn’t enough to justify a comparison.
+    topics = (*THEMES, "alien", "contact", "heist", "astronaut", "whodunit")
+    genres = set(TAGS) - {
+        "funny",
+        "fast",
+        "eerie",
+        "light",
+        "thoughtful",
+        "creepy",
+        "twisty",
+        "romantic",
+        "scifi",
+        "cozy",
+        "gritty",
+        "bleak",
+        "atmospheric",
+        "epic",
+        "intense",
+    }
+    genres.update({"science fiction", "romance"})
+    reference_topics = {key for key in topics if evidence(anchor, key)}
+    candidates = []
+    for film in films:
+        if film.id == anchor.id or _normalize(film.title) == _normalize(anchor.title):
+            continue
+        shared_genres = sorted(anchor.tags & film.tags & genres - {"drama"})
+        if not shared_genres:
+            continue
+        facts = [
+            fact for key in topics if key in reference_topics and (fact := evidence(film, key))
+        ]
+        if facts:
+            score = len(facts) * 2 + len(shared_genres)
+            candidates.append(
+                (
+                    -score,
+                    film.title.casefold(),
+                    film.id,
+                    card(film, "Shared: " + " · ".join([*facts, shared_genres[0].title()])),
+                )
+            )
+    if not candidates:
+        return message(
+            "empty", "I found the title, but couldn’t verify a shared theme for a good comparison."
+        )
+    return dict(
+        kind="results",
+        items=[row[-1] for row in sorted(candidates)[:3]],
+        reply=["These share a genre and a recorded theme with your reference film."],
+        intent="match",
+    )
 
 
 def _matches(q, films, filters, concepts):
