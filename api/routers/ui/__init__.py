@@ -9,6 +9,7 @@ from . import (
     first_import,
     flags,
     grid,
+    gore,
     login,
     manual_add,
     match,
@@ -23,6 +24,7 @@ router = APIRouter(tags=["ui"])
 router.include_router(setup.router, tags=["ui"])
 router.include_router(login.router, tags=["ui"])
 router.include_router(grid.router, tags=["ui"])
+router.include_router(gore.router, tags=["ui"])
 router.include_router(discover.router, tags=["ui"])
 router.include_router(match.router, tags=["ui"])
 router.include_router(posters.router, tags=["ui"])
