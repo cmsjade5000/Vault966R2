@@ -63,3 +63,38 @@ def test_ask_flic_owner_gate_and_strict_retry(client, db_session, login_profile,
     assert post(client, "heist").status_code == 404
     assert "ask_flic.js" not in client.get("/ui/discover").text
     assert client.get("/ui/discover/flic.webp").status_code == 404
+
+
+def test_gore_review_changes_strict_discover_eligibility(
+    client, db_session, login_profile, monkeypatch
+):
+    login_profile(1)
+    setup = db_session.get(AppSetup, 1)
+    if setup is None:
+        setup = AppSetup(id=1, completed=True)
+        db_session.add(setup)
+    setup.owner_profile_id = 1
+    movie = db_session.get(Movie, 1)
+    movie.title = "The Fictional Signal"
+    movie.keywords = ["psychological"]
+    movie.genres = [Genre(name="Horror")]
+    db_session.commit()
+    monkeypatch.setattr(settings, "ask_flic_enabled", True)
+
+    query = "psychological horror with verified low gore"
+    assert post(client, query).json()["items"] == []
+    label_url = f"/ui/movies/health/gore/{movie.id}"
+    card = client.get(label_url).json()
+    saved = client.post(
+        label_url, json={"level": "low", "revision": card["revision"]}, headers=ORIGIN
+    )
+    assert saved.status_code == 200
+    result = post(client, query).json()
+    assert [item["id"] for item in result["items"]] == [movie.id]
+    card = client.get(label_url).json()
+    saved = client.post(
+        label_url, json={"level": "unknown", "revision": card["revision"]}, headers=ORIGIN
+    )
+    assert saved.status_code == 200
+    assert post(client, result["handle"], "restore").status_code == 409
+    assert post(client, query).json()["items"] == []
