@@ -6627,6 +6627,17 @@ main[aria-live="polite"] {
   align-items: center;
 }
 
+[data-results-pager] {
+  padding-block: 0.25rem;
+}
+
+[data-results-pager] > .pager-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+}
+
 .pager span {
   color: var(--flic-muted);
 }

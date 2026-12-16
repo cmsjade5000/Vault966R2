@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Vault 966 · Discover{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ static_asset('css/ask_flic.css') }}">
+{% endblock %}
+{% block content %}
+<section class="ask-flic" aria-label="Ask Flic" data-vault-feature="ask_flic">
+  <img class="avatar" src="/ui/discover/flic.webp" width="265" height="244" alt="Flic">
+  <form id="ask" method="post" autocomplete="off" role="search" aria-label="Ask Flic">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
+    <input id="query" aria-label="Ask Flic what to watch" placeholder="Ask Flic" type="text" maxlength="220" enterkeyhint="search" autocomplete="off" spellcheck="false">
+    <button id="clear" type="button" aria-label="Clear search" hidden>×</button>
+    <button type="submit" aria-label="Submit search">→</button>
+  </form>
+  <div id="response" role="group" aria-label="Search results" tabindex="-1" hidden><div id="words" aria-hidden="true"></div></div>
+  <div class="ask-live" id="live" role="status" aria-atomic="true"></div>
+  <button type="button" id="ending-retry" aria-describedby="live" hidden>Search without the ending preference</button>
+  <div id="cards"></div>
+  <a class="ask-classic" href="/ui/discover?classic=1">Classic Discover</a>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ static_asset('js/ask_flic.js') }}" defer></script>
+{% endblock %}

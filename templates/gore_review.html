@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Gore Review · Vault Health{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static_asset('css/gore_review.css') }}">{% endblock %}
+{% block body_class %}gore-page{% endblock %}
+{% block content %}
+<section class="gore" data-deck="{{ deck|tojson|forceescape }}" data-actor="{{ active_profile_id }}" aria-labelledby="deck-title">
+  <header>
+    <div><a href="/ui/movies/health">← Vault Health</a><h1 id="deck-title">Gore Review</h1></div>
+    <button id="history-open" aria-haspopup="dialog">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
+      Last reviewed
+    </button>
+  </header>
+  <div class="gore-count"><span id="count"></span><button id="skips" disabled></button></div>
+  <progress id="progress" aria-label="Pass progress" value="0" max="1"></progress>
+  <div id="notice" role="status" aria-live="polite" aria-atomic="true">Loading your first card…</div>
+  <div id="problem" role="alert" hidden><span></span> <button id="retry">Reload card</button> <button id="leave">Set aside</button></div>
+  <article id="card" aria-labelledby="movie" hidden>
+    <div class="gore-poster"><span aria-hidden="true">No poster</span><img id="art" alt="" hidden></div>
+    <div class="gore-info">
+      <div id="meta"></div>
+      <h2 id="movie" tabindex="-1"></h2>
+      <div id="genre"></div>
+      <div class="gore-links"><a id="vault" target="_blank" rel="noopener"></a><a id="source" target="_blank" rel="noopener noreferrer" hidden>IMDb ↗</a></div>
+    </div>
+    <div class="gore-actions">
+      <div class="gore-question"><strong>How graphic is the gore?</strong><span id="current"></span></div>
+      <div class="gore-choices">
+        {% for name in ['None','Low','Moderate','High'] %}
+        <button data-choice="{{ name|lower }}">
+          <span class="meter" aria-hidden="true"><i></i><i></i><i></i></span>
+          {{ name }} <kbd>{{ loop.index }}</kbd>
+        </button>
+        {% endfor %}
+      </div>
+      <div class="gore-tools">
+        <button id="skip">Skip / Not sure <kbd>S</kbd></button>
+        <button id="clear" hidden>Clear to unknown</button>
+        <button id="back" hidden>Back to deck</button>
+        <span id="hint">Leaves this title unrated</span>
+      </div>
+    </div>
+  </article>
+  <div id="done" hidden><h2 tabindex="-1">Pass complete</h2><p></p><button id="again">Revisit skips</button></div>
+  <footer><span>Horror first · One label per movie, not per edition</span><span id="keys">Keys 1–4 to rate · S to skip</span></footer>
+  <dialog id="history" aria-labelledby="history-title">
+    <header><h2 id="history-title">Last reviewed</h2><button id="close">Close</button></header>
+    <p>Open a title to check or change its current label.</p>
+    <input type="search" id="find" aria-label="Find a reviewed title" placeholder="Find a reviewed title" autocomplete="off">
+    <div id="recent"></div>
+  </dialog>
+  <noscript>Turn on JavaScript to review labels.</noscript>
+</section>
+{% endblock %}
+{% block scripts %}<script defer src="{{ static_asset('js/gore_review.js') }}"></script>{% endblock %}

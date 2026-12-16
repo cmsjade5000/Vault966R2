@@ -59,6 +59,7 @@ class Settings(BaseSettings):
         default=None, validation_alias="LOGIN_SESSION_SECRET"
     )
     login_session_ttl_hours: int = Field(default=168, validation_alias="LOGIN_SESSION_TTL_HOURS")
+    ask_flic_enabled: bool = Field(default=False, validation_alias="VAULT_ASK_FLIC_ENABLED")
     disable_auth: bool = Field(default=False, validation_alias="DISABLE_AUTH")
     log_style: str = Field(default="json", validation_alias="LOG_STYLE")
     log_color: bool = Field(default=False, validation_alias="LOG_COLOR")
