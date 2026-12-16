@@ -39,6 +39,19 @@ def test_sqlite_migration_upgrade_preserves_data_and_constraints(tmp_path):
             )
             assert conn.execute(text("PRAGMA foreign_key_check")).all() == []
             assert conn.execute(text("PRAGMA integrity_check")).scalar_one() == "ok"
+            assert conn.execute(
+                text(
+                    "SELECT owned_4k, gore_level, scare_level, original_language "
+                    "FROM movies WHERE id=900001"
+                )
+            ).one() == (None, None, None, None)
+        with engine.begin() as conn:
+            conn.execute(
+                text("UPDATE movies SET owned_4k=false, gore_level='none' WHERE id=900001")
+            )
+            assert conn.execute(
+                text("SELECT owned_4k, gore_level, scare_level FROM movies WHERE id=900001")
+            ).one() == (0, "none", None)
         inspector = inspect(engine)
         assert before <= {c["name"] for c in inspector.get_check_constraints("movies")}
         assert {"certificate", "keywords", "vault_id"} <= {
