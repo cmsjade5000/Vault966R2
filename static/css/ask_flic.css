@@ -1,0 +1,234 @@
+.ask-flic {
+  --ink: #faeedc;
+  --muted: #ccbca9;
+  width: min(calc(100% - 32px), 650px);
+  margin: 0 auto;
+  padding: clamp(18px, 4vh, 52px) 0 46px;
+  color: var(--ink);
+}
+.ask-flic .avatar {
+  width: clamp(112px, 18vw, 156px);
+  height: auto;
+  display: block;
+  margin: 0 auto 12px;
+  mask-image: radial-gradient(
+    ellipse at 50% 51%,
+    #000 49%,
+    #000e 61%,
+    transparent 76%
+  );
+  filter: drop-shadow(0 10px 22px #c9792918);
+}
+.ask-flic form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 6px 7px 6px 16px;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #171b25, #10141d);
+  border: 1px solid #b47d50;
+  box-shadow:
+    0 0 0 1px #eeaa6920,
+    0 6px 30px #0007;
+  position: relative;
+}
+.ask-flic form:focus-within {
+  border-color: #efb377;
+  box-shadow:
+    0 0 0 2px #e0a36155,
+    0 9px 38px #0009;
+}
+.ask-flic form > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: #e7c4a3;
+}
+.ask-flic input {
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(16px, 3vw, 21px);
+  min-width: 0;
+  flex: 1;
+  padding: 5px 0;
+}
+.ask-flic input::placeholder {
+  color: #f2ddc6;
+  opacity: 1;
+}
+.ask-flic button {
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+}
+.ask-flic #response:focus-visible,
+.ask-flic button:focus-visible,
+.ask-flic summary:focus-visible {
+  outline: 2px solid #f7bc82;
+  outline-offset: 2px;
+}
+.ask-flic button[type="submit"] {
+  background: linear-gradient(150deg, #744526, #482916);
+  border: 1px solid #b17b52;
+  min-width: 45px;
+  font-size: 24px;
+  line-height: 1;
+}
+.ask-flic button[type="submit"]:hover {
+  background: #8b5631;
+}
+.ask-flic #ending-retry {
+  display: block;
+  margin: 0 auto 12px;
+  max-width: 100%;
+  padding: 9px 16px;
+  border: 1px solid #b17b52;
+  background: #412b1c;
+}
+.ask-flic #ending-retry:hover {
+  background: #623d25;
+}
+.ask-flic #clear {
+  min-width: 44px;
+  color: var(--muted);
+  font-size: 20px;
+  margin-right: -7px;
+}
+.ask-flic [hidden] {
+  display: none !important;
+}
+.ask-flic #response {
+  margin: 20px 0 17px;
+  text-align: center;
+  min-height: 27px;
+}
+.ask-flic #words {
+  overflow-wrap: anywhere;
+  font:
+    italic clamp(17px, 2.7vw, 22px)/1.35 Georgia,
+    serif;
+  color: #ffe8cb;
+}
+.ask-flic #words span {
+  display: block;
+}
+.ask-flic .second {
+  margin-top: 4px;
+}
+.ask-flic .second.aside {
+  font-size: 0.82em;
+  color: #e3c8ae;
+}
+.ask-flic #response[data-effect="spotlight"] .second,
+.ask-flic #response[data-effect="spotlight"] .first:only-child {
+  color: #ffe3b8;
+  text-shadow: 0 0 18px #c8864daa;
+}
+.ask-flic #response[data-effect="whisper"] #words,
+.ask-flic #response[data-effect="house"] #words {
+  color: #e5d5c2;
+}
+.ask-flic #cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.ask-flic input {
+  width: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.ask-flic input:focus {
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+.ask-flic .ask-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.ask-flic .pick {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #584633;
+  background: #141923;
+  overflow: hidden;
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.ask-flic .pick:focus-visible,
+.ask-flic .ask-classic:focus-visible {
+  outline: 2px solid #f7bc82;
+  outline-offset: 2px;
+}
+.ask-flic .cover {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #30283a, #1b2434);
+  height: clamp(156px, 29vh, 270px);
+}
+.ask-flic .cover img {
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.ask-flic .copy {
+  padding: 11px;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ask-flic .copy small {
+  display: block;
+  font-size: 13px;
+  margin-top: 6px;
+  line-height: 1.45;
+  color: #dbc6b1;
+}
+.ask-flic .ask-classic {
+  display: block;
+  width: fit-content;
+  min-height: 44px;
+  margin: 14px auto;
+  padding: 12px 4px;
+  color: #dbc6b1;
+  font-size: 14px;
+}
+@media (max-width: 620px) {
+  .ask-flic #cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ask-flic .pick {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    align-items: center;
+  }
+  .ask-flic .cover {
+    height: 111px;
+  }
+  .ask-flic .avatar {
+    width: 114px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-flic * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

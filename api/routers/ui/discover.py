@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 from api.db import get_db
 from api.models.movie import Genre, Movie, movie_genres
 from api.models.profile import MoviePreference
+from api.routers.ui.ask_flic import allowed as ask_flic_allowed
 from api.services.double_feature import DEFAULT_DOUBLE_FEATURE_RUNTIME, pick_double_feature
 from api.services.flic_ordering import fetch_movies_in_rank_order, rank_movie_ids_by_flic
 from api.services.profiles import (
@@ -804,6 +805,13 @@ def discover(
     db: Session = Depends(get_db),
     rotation: int = Query(default=0, ge=0, le=2_000_000_000),
 ):
+    if request.query_params.get("classic") != "1" and ask_flic_allowed(request, db):
+        return TEMPLATES.TemplateResponse(
+            request,
+            "ask_flic.html",
+            {"profiles": get_profiles(db), "active_profile_id": get_active_profile_id(request, db)},
+            headers={"Cache-Control": "private, no-store"},
+        )
     day = _discover_day()
     active_profile_id = get_active_profile_id(request, db)
     profiles = get_profiles(db)
