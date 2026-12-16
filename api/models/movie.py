@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -80,6 +81,10 @@ class Movie(Base):
     plot: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     awards: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     certificate: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    scare_level: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    gore_level: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    original_language: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    owned_4k: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     keywords: Mapped[Optional[object]] = mapped_column(JSON, nullable=True)
 
     imdb_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
