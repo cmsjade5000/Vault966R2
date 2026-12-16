@@ -2,7 +2,6 @@ from api.config import settings
 from api.models.movie import Genre, Movie
 from api.models.profile import AppSetup
 
-
 ASK = "/ui/discover/ask"
 ORIGIN = {"Origin": "http://testserver"}
 

@@ -251,11 +251,7 @@ def constraint(f, rule):
         ok = (
             n < bound
             if op in {"under", "less than", "shorter than"}
-            else n > bound
-            if op == "over"
-            else n >= bound
-            if op == "at least"
-            else n <= bound
+            else n > bound if op == "over" else n >= bound if op == "at least" else n <= bound
         )
         return f"{n} min" if ok else None
     if key == "year":
@@ -267,11 +263,7 @@ def constraint(f, rule):
         ok = (
             n < bound
             if op == "before"
-            else n > bound
-            if op == "after"
-            else n >= bound
-            if op == "since"
-            else n == bound
+            else n > bound if op == "after" else n >= bound if op == "since" else n == bound
         )
         return str(n) if ok else None
     if key == "cert":
