@@ -14,6 +14,7 @@ from api.models.movie import Movie
 from api.models.source_sync import SourceSnapshot
 from api.schemas.movie import MovieFlagCreate, MovieFlagRead
 from api.services.movie_flags import clear_movie_flag, report_movie_flag, set_movie_flag
+from api.services.mood_review import pending_summary
 from api.services.movies_curated import get_collection_health
 from api.services.source_sync import latest_active_snapshot, snapshot_summary
 from api.services.ui.grid import (
@@ -590,7 +591,10 @@ def movies_health(
     profiles = get_profiles(db)
     active_profile_id = get_active_profile_id(request, db)
     active_role = get_active_profile_role(request, db)
+    mood_review_count, mood_review_lane = pending_summary(db)
     context = {
+        "mood_review_count": mood_review_count,
+        "mood_review_lane": mood_review_lane,
         "collection_health": collection_health,
         "source_snapshots": source_snapshots,
         "latest_source_snapshot": latest_source_snapshot,

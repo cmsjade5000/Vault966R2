@@ -11,6 +11,7 @@ from . import (
     flags,
     grid,
     gore,
+    mood_review,
     login,
     manual_add,
     match,
@@ -26,6 +27,7 @@ router.include_router(setup.router, tags=["ui"])
 router.include_router(login.router, tags=["ui"])
 router.include_router(grid.router, tags=["ui"])
 router.include_router(gore.router, tags=["ui"])
+router.include_router(mood_review.router, tags=["ui"])
 router.include_router(discover.router, tags=["ui"])
 router.include_router(ask_flic.router, tags=["ui"])
 router.include_router(match.router, tags=["ui"])

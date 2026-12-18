@@ -122,6 +122,25 @@ class MoodRule:
     runtime_min: int | None = None
 
 
+# Setting, audience and runtime are supporting context, not evidence of comfort.
+_COZY_POSITIVE_CUES = frozenset(
+    {"comforting", "cozy", "feel good", "gentle humor", "heartwarming", "warmhearted"}
+)
+_COZY_NEGATION = re.compile(
+    r"\b(?:no|not|never|nothing|without|anything but|far from)\b(?:\s+\w+){0,4}\s*$"
+)
+
+
+def cozy_has_positive_evidence(evidence: Iterable[MoodEvidence]) -> bool:
+    """Whether the candidate has an affirmative plot or keyword comfort cue."""
+    return any(
+        item.mood == "Cozy"
+        and item.source in {"keyword", "plot"}
+        and item.signal in _COZY_POSITIVE_CUES
+        for item in evidence
+    )
+
+
 MOOD_RULES: dict[str, MoodRule] = {
     "Scary": MoodRule(
         genre_strong=frozenset({"horror"}),
@@ -349,6 +368,7 @@ def analyze_moods(
     runtime: int | None = None,
     max_moods: int = DEFAULT_MAX_MOODS,
     min_score: int = DEFAULT_MIN_SCORE,
+    review_comfort_evidence: bool = False,
 ) -> MoodAnalysis:
     """Return selected moods plus scored evidence for every candidate mood."""
 
@@ -373,6 +393,17 @@ def analyze_moods(
         for phrase in rule.plot_soft:
             if _plot_matches(plot_text, phrase):
                 _add(evidence, mood, source="plot", signal=phrase, weight=1)
+        if mood == "Cozy" and review_comfort_evidence:
+            for cue in sorted(_COZY_POSITIVE_CUES):
+                if cue in keyword_tokens:
+                    _add(evidence, mood, source="keyword", signal=cue, weight=4)
+                # Only inspect the current clause, so a separate dark subplot
+                # does not veto an otherwise positively described mood.
+                for match in re.finditer(rf"\b{re.escape(cue)}\b", plot_text):
+                    prefix = re.split(r"[.!?;,:]", plot_text[: match.start()])[-1]
+                    if not _COZY_NEGATION.search(prefix):
+                        _add(evidence, mood, source="plot", signal=cue, weight=4)
+                        break
         if certificate_token and certificate_token in rule.certificates:
             _add(evidence, mood, source="certificate", signal=certificate_token.upper(), weight=1)
         if rule.runtime_max is not None and runtime is not None and runtime <= rule.runtime_max:
@@ -393,7 +424,16 @@ def analyze_moods(
             key=lambda item: (-item.score, item.mood),
         )
     )
-    selected = tuple(item for item in candidates if item.score >= min_score)[:max_moods]
+    selected = tuple(
+        item
+        for item in candidates
+        if item.score >= min_score
+        and (
+            not review_comfort_evidence
+            or item.mood != "Cozy"
+            or cozy_has_positive_evidence(item.evidence)
+        )
+    )[:max_moods]
     selected_names = {item.mood for item in selected}
     avoidance = tuple(
         flag
@@ -466,6 +506,7 @@ __all__ = [
     "MoodEvidence",
     "MoodScore",
     "analyze_moods",
+    "cozy_has_positive_evidence",
     "avoidance_flags_for_moods",
     "normalize_mood_labels",
     "score_moods",

@@ -1,0 +1,7 @@
+{% macro navigation(lanes, active) %}
+  <nav class="review-desk__lanes" aria-label="Review queues">
+    {% for key, label, href in lanes %}
+      <a href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endmacro %}
