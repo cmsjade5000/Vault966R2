@@ -325,7 +325,9 @@ def movies_grid(
 
     base_query = db.query(Movie)
     library_total = base_query.with_entities(func.count(Movie.id)).scalar() or 0
-    filtered_query = _apply_library_preset(apply_filters(base_query, params), resolved_preset)
+    filtered_query = _apply_library_preset(
+        apply_filters(base_query, params, library_audience_moods=True), resolved_preset
+    )
     total = filtered_query.with_entities(func.count(Movie.id)).scalar() or 0
 
     stats = query_library_stats(db)
@@ -357,7 +359,7 @@ def movies_grid(
             require_provider_work_budget(request, scope="semantic_search")
 
             def apply_semantic_filters(queryset):
-                return apply_filters(queryset, semantic_filters)
+                return apply_filters(queryset, semantic_filters, library_audience_moods=True)
 
             limit = settings.semantic_search_top_k
             if semantic_query_forces_animation(params.q):

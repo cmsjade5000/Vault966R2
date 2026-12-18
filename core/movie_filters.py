@@ -13,6 +13,7 @@ from api.models.movie import Genre, Mood, Movie
 from api.models.person import Person, Role
 from api.utils.query_params import parse_optional_non_negative_int
 from core.genres import search_terms_for_label
+from core.audience_policy import LIGHT_MOOD, SPOOKY_MOOD, family_predicate, mood_predicate
 from core.moods import normalize_mood_labels
 
 _ALLOWED_ORDERING = {
@@ -170,7 +171,9 @@ def _to_like_pattern(term: str) -> str:
     return f"%{escaped}%"
 
 
-def apply_filters(query: Query, params: MovieFilterParams) -> Query:
+def apply_filters(
+    query: Query, params: MovieFilterParams, *, library_audience_moods: bool = False
+) -> Query:
     if params.q:
         pattern = _to_like_pattern(params.q)
         query = query.filter(
@@ -194,7 +197,13 @@ def apply_filters(query: Query, params: MovieFilterParams) -> Query:
         else:
             query = query.filter(Movie.genres.any(Genre.name == genre_name))
     for mood_name in params.moods:
-        query = query.filter(Movie.moods.any(Mood.name == mood_name))
+        key = mood_name.casefold()
+        if library_audience_moods and key == "family":
+            query = query.filter(family_predicate())
+        elif library_audience_moods and key in {"light", "spooky"}:
+            query = query.filter(mood_predicate(LIGHT_MOOD if key == "light" else SPOOKY_MOOD))
+        else:
+            query = query.filter(Movie.moods.any(Mood.name == mood_name))
     if params.year_min is not None:
         query = query.filter(Movie.year >= params.year_min)
     if params.year_max is not None:
