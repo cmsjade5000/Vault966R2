@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% import "partials/movies/review_desk.html" as desk %}
+{% block title %}Vault 966 · Mood Review{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ static_asset('css/movies.css') }}" />
+  <link rel="stylesheet" href="{{ static_asset('css/vault_health.css') }}" />
+{% endblock %}
+{% block body_class %}health-page{% endblock %}
+{% macro fields(movie, proof) %}
+  <input type="hidden" name="movie_id" value="{{ movie.id }}" />
+  <input type="hidden" name="lane" value="{{ lane }}" />
+  <input type="hidden" name="proof" value="{{ proof }}" />
+{% endmacro %}
+{% block content %}
+<section class="page-shell health-desk tag-review" aria-labelledby="mood-queue-title">
+  <header class="review-desk__header"><div><a class="health-desk__back" href="/ui/movies/health">← Vault Health</a><h1 id="mood-queue-title">Mood Review</h1></div>
+    <span class="review-desk__status">{{ queue.remaining }} to review · {{ lanes[lane] }}</span>
+  </header>
+  {{ desk.navigation(review_lanes, "mood") }}
+  <p class="review-desk__description">{% if lane == 'family' %}
+    These titles matched Family before but need audience evidence. This list is read-only. Opening a title does not change tags or mark it reviewed.
+  {% else %}
+    Suggestions refresh when you open this page. Vault only changes tags when you apply a suggestion or save a mood yourself.
+  {% endif %}</p>
+
+  <nav class="tag-review__action-row" aria-label="Mood Review category">
+    {% for key, label in lanes.items() %}
+      <a class="{{ 'button-primary' if lane == key else 'button-secondary' }}" href="/ui/movies/health/moods?lane={{ key }}"{% if lane == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if notice %}<p class="review-message" role="status">{{ notice }}</p>{% endif %}
+  {% if error %}<p class="source-sync-error" role="alert">{{ error }}</p>{% endif %}
+  {% if lane == 'family' %}
+    {% if queue.family_entries %}
+    <ul class="tag-review__decisions" aria-label="Held Family titles">
+      {% for entry in queue.family_entries %}
+      <li>
+        <div>
+          <a href="/ui/movies/{{ entry.movie.id }}">{{ entry.movie.title }}</a>
+          <small>{{ entry.movie.vault_id or 'Vault title' }}{% if entry.movie.year %} · {{ entry.movie.year }}{% endif %}</small>
+          <p>{{ entry.reason }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="review-empty" role="status">No titles waiting in this category.</p>
+    {% endif %}
+  {% elif queue.card %}
+    {% set card = queue.card %}
+    {% set item = card.suggestion %}
+    <article class="tag-review__proposal" aria-labelledby="mood-card-title">
+      <p class="tag-review__kind">{{ card.movie.vault_id or 'Vault title' }}{% if card.movie.year %} · {{ card.movie.year }}{% endif %} · {{ lanes[lane] }}</p>
+      <h2 id="mood-card-title">{{ card.movie.title }}</h2>
+      <div class="tag-review__comparison">
+        <section aria-labelledby="current-moods-title">
+          <h3 id="current-moods-title">Current moods</h3>
+          <ul role="list">
+            {% for tag in card.current %}
+              <li{% if tag not in item.after %} class="tag-review__removed"{% endif %}>{{ tag }}</li>
+            {% else %}<li class="tag-review__empty-tag">None yet</li>{% endfor %}
+          </ul>
+        </section>
+        <section aria-labelledby="proposed-moods-title">
+          <h3 id="proposed-moods-title">Proposed moods</h3>
+          <ul role="list">
+            {% for tag in item.after %}
+              <li{% if tag not in card.current %} class="tag-review__added"{% endif %}>{{ tag }}</li>
+            {% else %}<li class="tag-review__empty-tag">{{ 'None after removal' if item.can_apply else 'No suggestion' }}</li>{% endfor %}
+          </ul>
+        </section>
+      </div>
+      <p class="tag-review__reason"><strong>Why it’s here:</strong> {{ item.reason }}</p>
+      {% if item.cues %}
+        <ul aria-label="Evidence considered">
+          {% for cue in item.cues %}<li>{{ cue }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      <a href="/ui/movies/{{ card.movie.id }}" class="button-secondary">Read movie details</a>
+      <form class="tag-review__action-row" action="/ui/movies/health/moods/decision" method="post">
+        {{ fields(card.movie, card.proof) }}
+        {% if item.can_apply %}<button type="submit" name="action" value="apply" class="button-primary">Apply change</button>{% endif %}
+        <button type="submit" name="action" value="keep" class="button-secondary">Keep as is</button>
+        <button type="submit" name="action" value="skip" class="button-secondary">Skip</button>
+      </form>
+      {% if queue.manual_moods %}
+        <details class="tag-review__disclosure">
+          <summary>Choose a mood yourself</summary>
+          <form class="tag-review__action-row" action="/ui/movies/health/moods/decision" method="post">
+            {{ fields(card.movie, card.proof) }}
+            <label>Recorded mood
+              <select name="label" required>
+                <option value="" selected disabled>Choose a mood</option>
+                {% for mood in queue.manual_moods %}<option>{{ mood }}</option>{% endfor %}
+              </select>
+            </label>
+            <button type="submit" name="action" value="label" class="button-secondary">Save chosen mood</button>
+          </form>
+        </details>
+      {% endif %}
+      <p><small>Keep records a deliberate choice. Skip leaves the tags as they are and shows the card again only if its evidence changes.</small></p>
+    </article>
+  {% elif not error %}
+    <p class="review-empty" role="status">No titles waiting in this category.</p>
+  {% endif %}
+
+  {% if queue.history %}
+    <details class="tag-review__disclosure" {% if notice %}open{% endif %}>
+      <summary>Recent decisions</summary>
+      <ul class="tag-review__decisions">
+      {% for entry in queue.history %}
+        <li>
+          <span>{{ entry.movie.title }} <small>{{ entry.movie.year }} · {{ 'Undone' if entry.event.undone_at else {'apply':'Applied','keep':'Kept','skip':'Skipped'}[entry.event.action] }}</small></span>
+          {% if entry.proof %}
+            <form action="/ui/movies/health/moods/decision" method="post">
+              {{ fields(entry.movie, entry.proof) }}
+              <button type="submit" name="action" value="undo" class="button-secondary">Undo</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+</section>
+{% endblock %}

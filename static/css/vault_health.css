@@ -1,0 +1,188 @@
+.tag-review.page-shell {
+  max-width: 50rem;
+}
+.tag-review .health-desk__back {
+  margin-bottom: 0.75rem;
+}
+.tag-review__header {
+  margin-bottom: 1.35rem;
+}
+.tag-review__header p,
+.tag-review__disclosure > p {
+  color: var(--flic-muted);
+  margin: 0.55rem 0 0;
+}
+.tag-review__header > span {
+  color: #a5f3fc;
+  font-weight: 650;
+}
+.tag-review__proposal,
+.tag-review__end {
+  border-top: 1px solid var(--health-divider);
+  padding-top: 1.15rem;
+}
+.tag-review__kind {
+  color: var(--flic-muted);
+  font-size: 0.85rem;
+  margin: 0 0 0.3rem;
+}
+.tag-review__proposal h2 {
+  font-size: clamp(1.5rem, 4vw, 2.05rem);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tag-review__comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.15rem;
+}
+.tag-review__comparison h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.94rem;
+}
+.tag-review__comparison ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  list-style-type: none;
+  margin: 0;
+  padding: 0;
+}
+.tag-review__comparison li {
+  border: 1px solid #38546c;
+  border-radius: 999px;
+  padding: 0.22rem 0.54rem;
+  font-size: 0.83rem;
+  overflow-wrap: anywhere;
+}
+.tag-review__comparison .tag-review__added {
+  color: #a5f3fc;
+  border-color: #4e8499;
+  background: #133145;
+}
+.tag-review__comparison .tag-review__removed {
+  color: #ffc175;
+  border-color: #825e36;
+  text-decoration: line-through;
+}
+.tag-review__comparison .tag-review__empty-tag {
+  color: var(--flic-muted);
+}
+.tag-review__reason {
+  color: var(--flic-muted);
+  margin-block: 1rem;
+  line-height: 1.5;
+}
+.tag-review__reason strong {
+  color: var(--flic-text);
+}
+.tag-review__action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.tag-review__action-row button,
+.tag-review__decisions button {
+  min-height: 44px;
+}
+.tag-review__action-row button {
+  flex: 1 1 8rem;
+}
+.tag-review__action-row .button-primary {
+  background: #0c5bc8;
+  border-color: #2e78e4;
+  color: #fff;
+}
+.tag-review__disclosure {
+  border-top: 1px solid var(--health-divider);
+  margin-top: 1rem;
+}
+.tag-review__disclosure summary {
+  cursor: pointer;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0.65rem 0.25rem;
+  font-weight: 650;
+}
+.tag-review__disclosure summary span {
+  color: var(--flic-muted);
+  margin-inline-start: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+.tag-review__decisions {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+}
+.tag-review__decisions li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--health-divider);
+  gap: 0.55rem;
+  padding: 0.7rem 0;
+  overflow-wrap: anywhere;
+}
+.tag-review__decisions small {
+  display: block;
+  color: var(--flic-muted);
+}
+
+/* Read-only metadata checks; keep the narrow view a two-column table. */
+.health-desk__queue-note,
+.review-desk__description {
+  color: var(--text-muted, #b3c1d4);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.health-desk__queue-note {
+  margin: -0.35rem 0 0.9rem;
+}
+.review-desk__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin: 0 0 0.8rem;
+}
+.review-desk__header h1 {
+  margin: 0.2rem 0 0;
+  font-size: clamp(1.8rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.04em;
+}
+.review-desk__status {
+  color: var(--text-muted, #b3c1d4);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.review-desk__lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0 0 0.65rem;
+  border-bottom: 1px solid var(--border, #344a65);
+}
+.review-desk__lanes a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border-radius: 0.55rem;
+  color: var(--text, #e3ecf8);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.review-desk__lanes a[aria-current="page"] {
+  background: #183752;
+  color: #e6f3ff;
+  box-shadow: inset 0 0 0 1px #49718f;
+}
+.review-desk__lanes a:focus-visible {
+  outline: 2px solid #ffcf80;
+  outline-offset: 2px;
+}
