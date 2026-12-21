@@ -58,6 +58,19 @@
       "task_id",
       "updated_at"
     ],
+    "mood_review_decisions": [
+      "action",
+      "actor_id",
+      "after",
+      "before",
+      "created_at",
+      "evidence",
+      "id",
+      "identity",
+      "lane",
+      "movie_id",
+      "undone_at"
+    ],
     "moods": [
       "description",
       "emoji",

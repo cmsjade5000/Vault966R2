@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, load_only, selectinload
 
 from api.models.movie import Movie
 from api.services.trusted_movies import trusted_movie_query
+from core.audience_policy import LIGHT_MOOD, SPOOKY_MOOD, family_eligible, mood_eligible
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class Film:
     alien_evidence: bool = False
     plot: str = ""
     keywords: tuple[str, ...] = ()
+    genres: frozenset[str] = frozenset()
+    moods: frozenset[str] = frozenset()
 
     @cached_property
     def themes(self) -> frozenset[str]:
@@ -198,7 +201,8 @@ def catalog(db: Session, ids=None):
     )
     for m in rows:
         keywords = m.keywords if isinstance(m.keywords, list) else []
-        tags = {x.name.lower() for x in (*m.genres, *m.moods)}
+        genres = frozenset(x.name.lower() for x in m.genres)
+        moods = frozenset(x.name.lower() for x in m.moods)
         # A multiword fact must occur within a single source field or keyword.
         words = "\n".join(x for x in keywords[:150] if isinstance(x, str))
         yield Film(
@@ -210,12 +214,14 @@ def catalog(db: Session, ids=None):
             m.gore_level,
             m.owned_4k is True,
             m.poster_url,
-            frozenset(tags),
+            genres | moods,
             ((m.plot or "")[:10000] + "\n" + words[:5000]).lower().replace("-", " "),
             astronaut_subject((m.plot or "")[:10000], keywords[:150]),
             alien_subject((m.plot or "")[:10000], keywords[:150]),
             (m.plot or "")[:10000],
             tuple(x for x in keywords[:150] if isinstance(x, str)),
+            genres=genres,
+            moods=moods,
         )
 
 
@@ -230,7 +236,7 @@ TAGS = {
     "funny": ("comedy", "funny"),
     "fast": ("high-energy",),
     "eerie": ("scary", "atmospheric", "horror"),
-    "light": ("light", "cozy"),
+    "light": ("light",),
     "thoughtful": ("thoughtful",),
     "creepy": ("scary", "horror"),
     "twisty": ("mind-bending",),
@@ -265,7 +271,6 @@ ALIASES = {
     "comedy": "funny",
     "comedies": "funny",
     "scary": "creepy",
-    "spooky": "eerie",
     "hilarious": "funny",
     "comedic": "funny",
     "humorous": "funny",
@@ -386,13 +391,14 @@ def parse(q):
     q = _SETTING.sub("mansion", q)
     q = PATTERNS["whodunit"].sub("whodunit", q)
     q = _PHRASE.sub(lambda match: _PHRASES[match.group()], q)
+    q = re.sub(r"\bfamily friendly\b", "family", q)
     concepts = []
     for token in q.split():
         if token in FILL:
             continue
         key = ALIASES.get(token, token)
         if (
-            key not in {"astronaut", "alien", "con_or_heist"}
+            key not in {"astronaut", "alien", "con_or_heist", "spooky"}
             and key not in TAGS
             and key not in TEXT
             and key not in THEMES
@@ -470,6 +476,12 @@ def evidence(f, key):
         return "Extraterrestrial theme" if f.alien_evidence else None
     if key == "astronaut":
         return f.astronaut_evidence
+    if key == "family":
+        return "Family genre and G/PG rating" if family_eligible(f.certificate, f.genres) else None
+    if key == "light":
+        return "Light mood" if mood_eligible(LIGHT_MOOD, f.moods) else None
+    if key == "spooky":
+        return "Scary mood" if mood_eligible(SPOOKY_MOOD, f.moods) else None
     if key in TAGS:
         return next((tag.capitalize() for tag in TAGS[key] if tag in f.tags), None)
     if key == "contact" and "first contact" in f.text:
