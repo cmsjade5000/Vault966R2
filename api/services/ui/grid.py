@@ -268,7 +268,11 @@ def get_genre_options(db: Session) -> list[str]:
 
 
 def get_mood_options(db: Session) -> list[str]:
-    return [row[0] for row in db.query(Mood.name).order_by(Mood.name.asc()).all() if row[0]]
+    options = {row[0] for row in db.query(Mood.name).all() if row[0]}
+    # Spooky is a Library choice, not a required persisted mood name.
+    if not any(label.casefold() == "spooky" for label in options):
+        options.add("Spooky")
+    return sorted(options, key=str.casefold)
 
 
 def get_decade_options(db: Session) -> list[dict[str, int]]:
