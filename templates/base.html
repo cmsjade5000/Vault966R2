@@ -56,6 +56,7 @@
       href="{{ url_for('static', path='img/splash-2048x1536.png') }}"
       media="(device-width: 1024px) and (device-height: 768px) and (-webkit-device-pixel-ratio: 2)"
     />
+    <script src="{{ static_asset('js/browser_motion.js') }}"></script>
     <script src="{{ static_asset('js/install_prompt.js') }}" defer></script>
     <link rel="stylesheet" href="{{ static_asset('css/base.css') }}" />
     <link rel="stylesheet" href="{{ static_asset('css/movie_components.css') }}" />
@@ -151,6 +152,16 @@
               {% if request.state.session_profile_role == 'admin' %}
               <a class="profile-menu__item" href="/ui/profiles/new">Add a person</a>
               {% endif %}
+              <div data-browser-motion-setting hidden>
+                <label class="profile-menu__item profile-menu__motion" for="browser-motion">
+                  <span>
+                    <strong id="browser-motion-title">Reduce motion on this browser</strong>
+                    <small id="browser-motion-hint" role="status"></small>
+                  </span>
+                  <input id="browser-motion" type="checkbox" role="switch" autocomplete="off"
+                    aria-labelledby="browser-motion-title" aria-describedby="browser-motion-hint" />
+                </label>
+              </div>
               <div class="profile-menu__divider" aria-hidden="true"></div>
               <form method="post" action="/logout" data-vault-busy-message="Locking the Vault…">
                 <button class="profile-menu__item" type="submit">Log out</button>

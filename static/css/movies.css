@@ -7323,3 +7323,15 @@ main[aria-live="polite"] {
     min-height: 44px;
   }
 }
+
+html[data-reduce-motion] .library-page .filters-dialog {
+  background: #0f172a;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-reduce-motion] .library-page :is(.filters-dialog, .library-filter-stack) button {
+  transform: none;
+}
+html[data-reduce-motion] :is(.like-burst, .watchlist-burst, .like-heart, .watchlist-badge) {
+  display: none;
+}

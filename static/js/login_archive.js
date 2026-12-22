@@ -123,9 +123,9 @@
     });
     if (posterUrls.length < 2) return;
 
-    const motionPreference = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    );
+    const motionPreference =
+      window.VaultReducedMotion ||
+      window.matchMedia("(prefers-reduced-motion: reduce)");
 
     let pool = shuffle(posterUrls);
     let pointer = 0;
@@ -189,7 +189,7 @@
       suspendVisit();
     });
     motionPreference.addEventListener?.("change", (event) => {
-      if (event.matches) stopRotation();
+      if (event.matches ?? motionPreference.matches) stopRotation();
     });
     if (isUnlocked()) {
       stopRotation();
