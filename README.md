@@ -19,6 +19,12 @@ private data.
 - **Private-data boundaries** that keep local databases, logs, and secrets out of
   source control.
 
+**Display Performance** is a browser-local setting in the profile menu. Automatic
+starts lightweight and briefly checks rendering performance. Choose Lightweight
+to keep effects still, or Full Effects on a capable browser. The system’s
+Reduce Motion setting always takes precedence; choosing a display mode never
+changes another browser or the catalog.
+
 Start with [PROJECT.md](PROJECT.md) for the current project map, source/deployment
 boundaries, documentation index, and maintenance workflow.
 For Codex-specific workflow guidance, use [AGENTS.md](AGENTS.md) and

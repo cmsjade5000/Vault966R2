@@ -204,3 +204,13 @@ test("initialization supports deferred loading", () => {
   h.documentEvents.DOMContentLoaded();
   assert.equal(h.trigger.attributes["aria-expanded"], "false");
 });
+
+test("native radio group keeps arrow-key selection inside the menu", () => {
+  const h = load();
+  h.items[0].type = "radio";
+  h.items[0].focus();
+  const arrow = h.event("ArrowDown");
+  h.panel.events.keydown(arrow);
+  assert.equal(arrow.prevented, false);
+  assert.equal(h.document.activeElement, h.items[0]);
+});

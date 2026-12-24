@@ -147,6 +147,15 @@ const initRotation = ({
   };
   const slots = Array.from({ length: slotCount }, () => ({ ...slot }));
   const origin = "http://localhost";
+  const motion = {
+    matches: reduced,
+    addEventListener(name, fn) {
+      events.set("motion:" + name, (event) => {
+        motion.matches = event.matches;
+        fn(event);
+      });
+    },
+  };
   const context = {
     AbortController,
     Image: class {
@@ -181,7 +190,7 @@ const initRotation = ({
     },
     window: {
       location: { origin },
-      matchMedia: () => ({ matches: reduced }),
+      matchMedia: () => motion,
       requestAnimationFrame(fn) {
         fn();
       },
@@ -218,6 +227,17 @@ const initRotation = ({
     preloads: () => preloads,
   };
 };
+
+test("Automatic can resume the archive after starting with a still page", () => {
+  const state = initRotation({ reduced: true });
+  assert.equal(
+    state.timers.some((fn) => fn.delay >= 12000),
+    false,
+  );
+  // The real shared motion target updates .matches before dispatching change.
+  state.events.get("motion:change")({ matches: false });
+  assert.equal(state.timers.filter((fn) => fn.delay >= 12000).length, 1);
+});
 
 test("reduced motion gets a fresh static visit without scheduling rotation", async () => {
   const state = initRotation({ reduced: true });

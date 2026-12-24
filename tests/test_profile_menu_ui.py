@@ -77,6 +77,12 @@ def test_admin_account_actions_move_out_of_primary_navigation(client, monkeypatc
     ]
     assert 'aria-controls="profile-menu-panel"' in page.text
     assert "js/profile_menu.js?v=" in page.text
+    assert '<fieldset id="display-performance"' in page.text
+    assert "<legend>Display Performance</legend>" in page.text
+    assert page.text.count('name="display-performance"') == 3
+    assert 'id="display-performance-hint" role="status"' in page.text
+    assert '<html lang="en" data-reduce-motion data-display-effects="light">' in page.text
+    assert page.text.index("js/browser_motion.js") < page.text.index("css/base.css")
 
 
 def test_reviewer_menu_hides_enrollment_and_backend_keeps_role_gate(

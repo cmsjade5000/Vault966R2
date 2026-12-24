@@ -190,6 +190,10 @@
     });
     motionPreference.addEventListener?.("change", (event) => {
       if (event.matches ?? motionPreference.matches) stopRotation();
+      else if (!isUnlocked()) {
+        stopped = false;
+        scheduleNext();
+      }
     });
     if (isUnlocked()) {
       stopRotation();
