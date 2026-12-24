@@ -47,6 +47,8 @@
       (event.key === "ArrowDown" ? entries[0] : entries.at(-1))?.focus();
     });
     panel.addEventListener("keydown", (event) => {
+      // Leave radio selection and navigation to the native group.
+      if (document.activeElement?.type === "radio") return;
       const entries = items();
       const index = entries.indexOf(document.activeElement);
       if (index < 0) return;

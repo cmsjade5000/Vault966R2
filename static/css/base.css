@@ -771,51 +771,51 @@ html[data-reduce-motion] dialog::backdrop {
   scroll-behavior: auto !important;
 }
 
-.profile-menu__motion {
-  gap: 0.65rem;
-  justify-content: space-between;
+#display-performance {
+  margin: .6rem 0; padding: 0 .55rem; border: 0; min-inline-size: 0;
 }
-.profile-menu__motion small {
-  display: block;
-  margin-top: 0.25rem;
-  color: #cbd5e1;
-  font-size: 0.72rem;
-  line-height: 1.35;
+#display-performance legend { padding: 0; font-weight: 650; color: inherit; }
+.display-performance__options {
+  display: flex; gap: .25rem; flex-wrap: wrap; margin-block: .45rem;
 }
-#browser-motion {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  accent-color: #38bdf8;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  border: 0;
-  display: grid;
-  align-items: center;
+.display-performance__options label { position: relative; flex: 1 0 auto; }
+.display-performance__options input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  opacity: 0; cursor: pointer;
 }
-#browser-motion::before {
-  content: "";
-  width: 44px;
-  height: 26px;
-  box-sizing: border-box;
-  border: 1px solid #8295ae;
-  border-radius: 20px;
-  background: radial-gradient(circle at 12px 50%, #edf4fe 8px, transparent 9px) #263a54;
+.display-performance__options span {
+  min-height: 44px; display: grid; place-items: center; box-sizing: border-box;
+  padding: .3rem .55rem; border: 1px solid #516784; border-radius: .55rem;
+  background: #0f1b2b; color: #edf4fe; font-size: .9rem;
 }
-#browser-motion:checked::before {
-  background: radial-gradient(circle at 30px 50%, #fff 8px, transparent 9px) #1666a9;
-  border-color: #89ceff;
+.display-performance__options input:checked + span {
+  border-color: #dbac82; color: #ffe2cb; background: #38302e; font-weight: 650;
 }
-#browser-motion:focus-visible {
-  outline: 2px solid #7dd3fc;
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-#browser-motion:disabled { opacity: 0.6; cursor: default; }
+.display-performance__options input:focus-visible + span { outline: 2px solid #a1d4ef; outline-offset: 2px; }
 @media (forced-colors: active) {
-  #browser-motion { appearance: auto; }
-  #browser-motion::before { display: none; }
+  .display-performance__options input:checked + span { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+
+#display-performance-hint {
+  display: block;
+  color: #cbd5e1;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+/* Leave controls, focus treatments and the static copper/blue paint intact.
+   Remove costly compositing on the particular surfaces that actually use it. */
+html[data-display-effects="light"] :is(.site-nav, .bottom-nav, .install-banner, .filters-dialog, .edit-dialog, .poster-focus-backdrop, .review-bar, .imdb-modal, .login-card) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-display-effects="light"] :is(.backdrop img, .poster-banner__poster),
+html[data-display-effects="light"] .poster-banner__slot.is-center::after {
+  filter: none;
+  will-change: auto;
+}
+html[data-display-effects="light"] .login-ambient__beam,
+html[data-display-effects="light"] .login-ambient::before { display: none; }
+html[data-display-effects="light"] .login-card { transform: none; }
+html[data-display-effects="light"] :is(.login-archive__poster, .login-ticker__belt) {
+  will-change: auto;
 }
