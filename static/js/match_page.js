@@ -1,6 +1,7 @@
 (function () {
   let pending = false;
   const prefersReducedMotion = () =>
+    window.VaultReducedMotion?.matches ??
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
   const countLabel = (count) => {

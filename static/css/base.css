@@ -759,3 +759,63 @@ body.is-standalone .app-shell {
     min-height: 100svh;
   }
 }
+
+/* Browser-local preference, combined with the operating-system motion setting. */
+html[data-reduce-motion],
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after,
+html[data-reduce-motion] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+.profile-menu__motion {
+  gap: 0.65rem;
+  justify-content: space-between;
+}
+.profile-menu__motion small {
+  display: block;
+  margin-top: 0.25rem;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+#browser-motion {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  accent-color: #38bdf8;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  display: grid;
+  align-items: center;
+}
+#browser-motion::before {
+  content: "";
+  width: 44px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 1px solid #8295ae;
+  border-radius: 20px;
+  background: radial-gradient(circle at 12px 50%, #edf4fe 8px, transparent 9px) #263a54;
+}
+#browser-motion:checked::before {
+  background: radial-gradient(circle at 30px 50%, #fff 8px, transparent 9px) #1666a9;
+  border-color: #89ceff;
+}
+#browser-motion:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+#browser-motion:disabled { opacity: 0.6; cursor: default; }
+@media (forced-colors: active) {
+  #browser-motion { appearance: auto; }
+  #browser-motion::before { display: none; }
+}

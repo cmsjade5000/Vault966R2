@@ -9,7 +9,10 @@
     const navToggles = Array.from(
       document.querySelectorAll("[data-nav-toggle]"),
     );
-    const items = () => Array.from(panel.querySelectorAll("a[href], button"));
+    const items = () =>
+      Array.from(
+        panel.querySelectorAll("a[href], button, input:not(:disabled)"),
+      );
     const sync = () => {
       trigger.setAttribute("aria-expanded", String(menu.open));
       trigger.setAttribute(

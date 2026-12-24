@@ -406,12 +406,26 @@
     const scrollAmount = () => rail.clientWidth * 0.8;
 
     prevButton.addEventListener("click", () => {
-      rail.scrollBy({ left: -scrollAmount(), behavior: "smooth" });
+      rail.scrollBy({
+        left: -scrollAmount(),
+        behavior:
+          (window.VaultReducedMotion?.matches ??
+          window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+            ? "auto"
+            : "smooth",
+      });
       setTimeout(updateButtons, 300);
     });
 
     nextButton.addEventListener("click", () => {
-      rail.scrollBy({ left: scrollAmount(), behavior: "smooth" });
+      rail.scrollBy({
+        left: scrollAmount(),
+        behavior:
+          (window.VaultReducedMotion?.matches ??
+          window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+            ? "auto"
+            : "smooth",
+      });
       setTimeout(updateButtons, 300);
     });
 

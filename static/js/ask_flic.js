@@ -9,7 +9,8 @@
     live = $("live"),
     clear = $("clear"),
     retry = $("ending-retry");
-  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const motion =
+    window.VaultReducedMotion || matchMedia("(prefers-reduced-motion: reduce)");
   const pools = {
     quiet: [
       ["whisper", 4],
