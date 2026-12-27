@@ -7335,3 +7335,17 @@ html[data-reduce-motion] .library-page :is(.filters-dialog, .library-filter-stac
 html[data-reduce-motion] :is(.like-burst, .watchlist-burst, .like-heart, .watchlist-badge) {
   display: none;
 }
+
+
+/* The search examples are hints only: never alter a user's actual input. */
+.library-search__field { position: relative; min-width: 0; flex: 1; display: flex; }
+.library-search__field input { width: 100%; min-width: 0; }
+.library-search__hint { display: none; pointer-events: none; position: absolute; inset: 0 .75rem; align-content: center; color: var(--flic-muted); min-width: 0; }
+.library-search__hint-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library-search__field[data-search-hint-active] input:placeholder-shown:not(:focus)::placeholder { color: transparent; }
+.library-search__field[data-search-hint-active] input:placeholder-shown:not(:focus) + .library-search__hint { display: grid; }
+.library-search__hint.is-leaving .library-search__hint-text { animation: library-hint-out 260ms ease both; }
+.library-search__hint.is-revealing .library-search__hint-text { animation: library-hint-in 340ms ease both; }
+@keyframes library-hint-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes library-hint-in { from { opacity: 0; } to { opacity: 1; } }
+[data-owned-4k-toggle][aria-pressed="true"] { color: var(--vault-format-ink, #a5f3fc); border-color: currentColor; }

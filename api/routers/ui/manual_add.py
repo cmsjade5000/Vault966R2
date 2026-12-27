@@ -14,6 +14,7 @@ from api.deps.auth import (
     require_same_origin,
     require_same_origin_provider_work,
 )
+from core.collection_identity_rules import inferred_collection
 from api.models.movie import Genre, Movie, MovieIngestProvenance
 from api.services.manual_add import (
     append_movie_to_cleaned_csv,
@@ -258,6 +259,9 @@ def manual_add_movie(
         tmdb_payload_sha=metadata.tmdb_payload_sha,
         omdb_payload_sha=metadata.omdb_payload_sha,
     )
+
+    if inferred := inferred_collection(movie):
+        movie.collection = inferred
 
     genre_objs: List[Genre] = []
     if metadata:

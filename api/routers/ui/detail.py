@@ -1,12 +1,17 @@
 from __future__ import annotations
 
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Form, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from api.db import get_db
+from api.deps.auth import require_profile_role, require_strict_same_origin
+from api.models.movie import Movie
+from api.services import gore_review
+from api.services.ui.grid import load_filter_cookie
+from core.story_groups import story_groups_for_movie
 from api.schemas.common import FOUND_REDIRECT_RESPONSES
 from api.schemas.movie import FLAG_REASONS
 from api.services.movies_detail import get_movie_detail, get_review_neighbors
@@ -117,6 +122,28 @@ def start_review(request: Request, db: Session = Depends(get_db)) -> RedirectRes
     )
 
 
+@router.post(
+    "/ui/movies/{movie_id}/content-levels",
+    response_class=RedirectResponse,
+    status_code=303,
+    include_in_schema=False,
+)
+def update_content_levels(
+    movie_id: int,
+    request: Request,
+    revision: str = Form(..., pattern=r"^[a-f0-9]{64}$", max_length=64),
+    scare_level: gore_review.Level = Form(...),
+    gore_level: gore_review.Level = Form(...),
+    db: Session = Depends(get_db),
+    _: str = Depends(require_profile_role(ROLE_ADMIN)),
+    __: None = Depends(require_strict_same_origin),
+):
+    gore_review.save(
+        db, movie_id, get_active_profile_id(request, db), revision, gore_level, scares=scare_level
+    )
+    return RedirectResponse(f"/ui/movies/{movie_id}", status_code=303)
+
+
 @router.get("/ui/movies/{movie_id}", response_class=HTMLResponse)
 def movie_detail(
     movie_id: int,
@@ -126,6 +153,13 @@ def movie_detail(
     db: Session = Depends(get_db),
 ):
     return_context = _detail_return_context(request.query_params.get("return_to"))
+    view = load_filter_cookie(request).get("view")
+    if view not in ("grid", "list"):
+        view = "grid"
+
+    def library_pill(**filters):
+        return "/ui/movies?" + urlencode({"_filters": 1, "view": view, **filters})
+
     detail = get_movie_detail(db, movie_id)
     if detail is None:
         return TEMPLATES.TemplateResponse(
@@ -163,6 +197,19 @@ def movie_detail(
     profiles = get_profiles(db)
     active_profile_id = get_active_profile_id(request, db)
     can_manage_flags = get_active_profile_role(request, db) == ROLE_ADMIN
+    content_movie = db.get(Movie, movie_id)
+    content_revision = (
+        gore_review.revision(db, content_movie, active_profile_id)
+        if can_manage_flags
+        and content_movie
+        and movie_id not in get_untrusted_movie_ids(db, [movie_id])
+        else None
+    )
+    intensity = " · ".join(
+        f"{getattr(content_movie, field).capitalize()} {label}"
+        for field, label in (("scare_level", "scares"), ("gore_level", "gore"))
+        if content_movie and getattr(content_movie, field) in {"low", "moderate", "high"}
+    )
     similar_ids = {item.id for item in (detail.similar or []) if item.id is not None}
     untrusted_ids = get_untrusted_movie_ids(db, similar_ids)
     similar_list = [item for item in (detail.similar or []) if item.id not in untrusted_ids]
@@ -193,6 +240,11 @@ def movie_detail(
         {
             "movie": detail,
             "roles": detail.roles,
+            "library_pill": library_pill,
+            "story_groups": story_groups_for_movie(detail),
+            "content_movie": content_movie,
+            "content_revision": content_revision,
+            "intensity": intensity,
             "collection_lineup": collection_lineup,
             "similar": similar_list,
             "spotlight_reason": spotlight_reason,
