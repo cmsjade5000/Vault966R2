@@ -103,8 +103,12 @@ class LibraryExamplesTest(unittest.TestCase):
         event.listen(
             self.db.bind, "before_cursor_execute", lambda c, cur, sql, *a: statements.append(sql)
         )
+        # Inject deterministic order only into the outer film sample. Mocking
+        # func.random globally also replaced the genre subquery ORDER BY with
+        # the correlated Movie.id, unsupported by some SQLite versions.
         with patch(
-            "api.services.ui.library_search_examples.func.random", return_value=Movie.id.desc()
+            "api.services.ui.library_search_examples._movie_sample_order",
+            return_value=Movie.id.desc(),
         ):
             terms = library_search_examples(self.movies)
         self.assertEqual(len(statements), 2)

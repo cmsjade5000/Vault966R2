@@ -45,9 +45,13 @@ def _credit(role: RoleType):
     )
 
 
+def _movie_sample_order():
+    return func.random()
+
+
 def _sample(filtered_query: Query):
     db = filtered_query.session
-    ids = filtered_query.with_entities(Movie.id).order_by(func.random()).limit(SAMPLE_SIZE)
+    ids = filtered_query.with_entities(Movie.id).order_by(_movie_sample_order()).limit(SAMPLE_SIZE)
     genre = (
         select(Genre.name)
         .join(movie_genres, movie_genres.c.genre_id == Genre.id)
