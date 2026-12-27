@@ -140,3 +140,37 @@ def test_native_search_submits_only_active_4k_filter(client, db_session):
         assert result.status_code == 200
         assert "Native UHD" in result.text
         assert ("Native HD" in result.text) == (expected is None)
+
+
+def test_scare_only_reversal_never_revalidates_a_stale_form(client, db_session, login_profile):
+    movie = Movie(
+        title="Scares only", year=2022, imdb_id="tt9999904", scare_level="low", gore_level="none"
+    )
+    db_session.add(movie)
+    db_session.commit()
+    movie_id = movie.id
+    login_profile(1)
+    route = f"/ui/movies/{movie_id}/content-levels"
+
+    def proof():
+        page = client.get(f"/ui/movies/{movie_id}")
+        assert page.status_code == 200
+        return re.search(r'name="revision" value="([a-f0-9]{64})"', page.text).group(1)
+
+    def save(revision, scare_level, gore_level="none"):
+        return client.post(
+            route,
+            data={"revision": revision, "scare_level": scare_level, "gore_level": gore_level},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+
+    stale = proof()
+    assert save(stale, "high").status_code == 303
+    assert save(proof(), "low").status_code == 303
+    assert proof() != stale
+    assert save(stale, "moderate").status_code == 409
+    assert save(proof(), "moderate", "low").status_code == 303
+    db_session.expire_all()
+    current = db_session.get(Movie, movie_id)
+    assert current.scare_level == "moderate" and current.gore_level == "low"
