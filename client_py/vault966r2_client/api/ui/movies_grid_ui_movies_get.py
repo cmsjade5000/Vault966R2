@@ -17,6 +17,13 @@ def _get_kwargs(
     year_min: None | str | Unset = UNSET,
     year_max: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | None | Unset = UNSET,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
     page: int | Unset = 1,
     order_by: str | Unset = "title_asc",
     view: str | Unset = "grid",
@@ -67,6 +74,55 @@ def _get_kwargs(
     else:
         json_runtime_max = runtime_max
     params["runtime_max"] = json_runtime_max
+
+    json_actor_id: None | str | Unset
+    if isinstance(actor_id, Unset):
+        json_actor_id = UNSET
+    else:
+        json_actor_id = actor_id
+    params["actor_id"] = json_actor_id
+
+    json_director_id: None | str | Unset
+    if isinstance(director_id, Unset):
+        json_director_id = UNSET
+    else:
+        json_director_id = director_id
+    params["director_id"] = json_director_id
+
+    json_collection: None | str | Unset
+    if isinstance(collection, Unset):
+        json_collection = UNSET
+    else:
+        json_collection = collection
+    params["collection"] = json_collection
+
+    json_story_group: None | str | Unset
+    if isinstance(story_group, Unset):
+        json_story_group = UNSET
+    else:
+        json_story_group = story_group
+    params["story_group"] = json_story_group
+
+    json_owned_4k: bool | None | Unset
+    if isinstance(owned_4k, Unset):
+        json_owned_4k = UNSET
+    else:
+        json_owned_4k = owned_4k
+    params["owned_4k"] = json_owned_4k
+
+    json_imdb_min: None | str | Unset
+    if isinstance(imdb_min, Unset):
+        json_imdb_min = UNSET
+    else:
+        json_imdb_min = imdb_min
+    params["imdb_min"] = json_imdb_min
+
+    json_rt_min: None | str | Unset
+    if isinstance(rt_min, Unset):
+        json_rt_min = UNSET
+    else:
+        json_rt_min = rt_min
+    params["rt_min"] = json_rt_min
 
     params["page"] = page
 
@@ -140,6 +196,13 @@ def sync_detailed(
     year_min: None | str | Unset = UNSET,
     year_max: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | None | Unset = UNSET,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
     page: int | Unset = 1,
     order_by: str | Unset = "title_asc",
     view: str | Unset = "grid",
@@ -155,6 +218,13 @@ def sync_detailed(
         year_min (None | str | Unset):
         year_max (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | None | Unset):
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
         page (int | Unset):  Default: 1.
         order_by (str | Unset):  Default: 'title_asc'.
         view (str | Unset):  Default: 'grid'.
@@ -176,6 +246,13 @@ def sync_detailed(
         year_min=year_min,
         year_max=year_max,
         runtime_max=runtime_max,
+        actor_id=actor_id,
+        director_id=director_id,
+        collection=collection,
+        story_group=story_group,
+        owned_4k=owned_4k,
+        imdb_min=imdb_min,
+        rt_min=rt_min,
         page=page,
         order_by=order_by,
         view=view,
@@ -199,6 +276,13 @@ def sync(
     year_min: None | str | Unset = UNSET,
     year_max: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | None | Unset = UNSET,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
     page: int | Unset = 1,
     order_by: str | Unset = "title_asc",
     view: str | Unset = "grid",
@@ -214,6 +298,13 @@ def sync(
         year_min (None | str | Unset):
         year_max (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | None | Unset):
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
         page (int | Unset):  Default: 1.
         order_by (str | Unset):  Default: 'title_asc'.
         view (str | Unset):  Default: 'grid'.
@@ -236,6 +327,13 @@ def sync(
         year_min=year_min,
         year_max=year_max,
         runtime_max=runtime_max,
+        actor_id=actor_id,
+        director_id=director_id,
+        collection=collection,
+        story_group=story_group,
+        owned_4k=owned_4k,
+        imdb_min=imdb_min,
+        rt_min=rt_min,
         page=page,
         order_by=order_by,
         view=view,
@@ -253,6 +351,13 @@ async def asyncio_detailed(
     year_min: None | str | Unset = UNSET,
     year_max: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | None | Unset = UNSET,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
     page: int | Unset = 1,
     order_by: str | Unset = "title_asc",
     view: str | Unset = "grid",
@@ -268,6 +373,13 @@ async def asyncio_detailed(
         year_min (None | str | Unset):
         year_max (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | None | Unset):
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
         page (int | Unset):  Default: 1.
         order_by (str | Unset):  Default: 'title_asc'.
         view (str | Unset):  Default: 'grid'.
@@ -289,6 +401,13 @@ async def asyncio_detailed(
         year_min=year_min,
         year_max=year_max,
         runtime_max=runtime_max,
+        actor_id=actor_id,
+        director_id=director_id,
+        collection=collection,
+        story_group=story_group,
+        owned_4k=owned_4k,
+        imdb_min=imdb_min,
+        rt_min=rt_min,
         page=page,
         order_by=order_by,
         view=view,
@@ -310,6 +429,13 @@ async def asyncio(
     year_min: None | str | Unset = UNSET,
     year_max: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | None | Unset = UNSET,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
     page: int | Unset = 1,
     order_by: str | Unset = "title_asc",
     view: str | Unset = "grid",
@@ -325,6 +451,13 @@ async def asyncio(
         year_min (None | str | Unset):
         year_max (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | None | Unset):
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
         page (int | Unset):  Default: 1.
         order_by (str | Unset):  Default: 'title_asc'.
         view (str | Unset):  Default: 'grid'.
@@ -348,6 +481,13 @@ async def asyncio(
             year_min=year_min,
             year_max=year_max,
             runtime_max=runtime_max,
+            actor_id=actor_id,
+            director_id=director_id,
+            collection=collection,
+            story_group=story_group,
+            owned_4k=owned_4k,
+            imdb_min=imdb_min,
+            rt_min=rt_min,
             page=page,
             order_by=order_by,
             view=view,

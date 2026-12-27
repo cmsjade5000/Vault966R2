@@ -16,9 +16,13 @@
     </header>
 
     <form method="get" action="/ui/movies" id="filters-form" data-base-action="/ui/movies">
+      {% for key in extra_filter_keys %}
+      <input type="hidden" name="{{ key }}" data-browse-filter="{{ key }}" value="{{ extra_filters.get(key, ('', ''))[0] }}" data-label="{{ extra_filters.get(key, ('', ''))[1] }}">
+      {% endfor %}
       <section class="library-search-panel" aria-label="Search your Vault">
         <label class="sr-only" for="search-q">Search your Vault</label>
         <div class="library-search">
+          <div class="library-search__field">
           <input
             id="search-q"
             name="q"
@@ -31,6 +35,8 @@
             placeholder="Title, actor, year, plot phrase, or Vault ID"
             aria-label="Search by title, actor, year, plot phrase, or Vault ID"
           />
+          <span class="library-search__hint" data-library-search-hint data-examples='{{ search_examples | tojson }}' aria-hidden="true"><span class="library-search__hint-text" data-library-search-hint-text></span></span>
+          </div>
           <button type="submit" class="library-search__submit" id="search-button">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="6.5"></circle>
@@ -93,11 +99,12 @@
             </a>
           </div>
 
-          <button type="button" class="library-filter-button{% if genres or moods or year_min or year_max or runtime_max or preset %} is-active{% endif %}" data-filters-open aria-label="Open filters" title="Filters">
+          <button type="button" class="library-filter-button{% if genres or moods or year_min or year_max or runtime_max or preset or extra_filters %} is-active{% endif %}" data-filters-open aria-label="Open filters" title="Filters">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 5h16l-6.5 7.4v5.1l-3 1.5v-6.6L4 5z"></path>
             </svg>
           </button>
+          <button type="button" class="chip{% if 'owned_4k' in extra_filters %} is-active{% endif %}" data-owned-4k-toggle aria-pressed="{{ 'true' if 'owned_4k' in extra_filters else 'false' }}">4K</button>
           <button type="button" class="library-icon-button" id="pick-button" aria-label="Random trusted movie" title="Random pick">
             <svg viewBox="0 0 24 24" aria-hidden="true" data-action-label>
               <rect x="3" y="3" width="18" height="18" rx="3"></rect>
@@ -144,6 +151,9 @@
       </section>
 
       {% set active = namespace(filters=[]) %}
+      {% for key, (value, label) in extra_filters.items() %}
+        {% set active.filters = active.filters + [{'key':key,'label':label,'value':value}] %}
+      {% endfor %}
       {% if q %}{% set active.filters = active.filters + [{'key':'q','label':'Search: ' ~ q, 'value': q}] %}{% endif %}
       {% if preset %}{% set active.filters = active.filters + [{'key':'preset','label': preset | replace('-', ' ') | title, 'value': preset}] %}{% endif %}
       {% set genre_list = genres.split(',') if genres else [] %}
@@ -292,5 +302,6 @@
   } | tojson }}</script>
   <script src="{{ static_asset('js/card_review_flag.js') }}" defer></script>
   <script src="{{ static_asset('js/movie_preferences.js') }}" defer></script>
+  <script src="{{ static_asset('js/library_search_examples.js') }}" defer></script>
   <script src="{{ static_asset('js/library_page.js') }}" defer></script>
 {% endblock %}

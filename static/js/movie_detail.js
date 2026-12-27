@@ -1,4 +1,45 @@
 (function () {
+  // Only late art needs a transition. Cached art keeps the original immediate
+  // presentation; a failed image leaves the existing gradient intact.
+  const backdrop = document.querySelector("[data-detail-backdrop]");
+  if (backdrop) {
+    if (backdrop.complete) {
+      if (!backdrop.naturalWidth) backdrop.dataset.backdropState = "failed";
+    } else {
+      backdrop.dataset.backdropState = "pending";
+      let decodeDeadline;
+      const settleBackdrop = (ok) => {
+        if (backdrop.dataset.backdropState !== "pending") return;
+        clearTimeout(decodeDeadline);
+        backdrop.dataset.backdropState = ok ? "ready" : "failed";
+        backdrop.removeEventListener("load", onBackdropLoad);
+        backdrop.removeEventListener("error", onBackdropError);
+      };
+      const onBackdropLoad = () => {
+        if (typeof backdrop.decode !== "function") {
+          settleBackdrop(Boolean(backdrop.naturalWidth));
+          return;
+        }
+        // decode may reject in older WebKit even with a usable image.
+        const finish = () => settleBackdrop(Boolean(backdrop.naturalWidth));
+        decodeDeadline = setTimeout(finish, 1200);
+        try {
+          backdrop.decode().then(finish, finish);
+        } catch {
+          finish();
+        }
+      };
+      const onBackdropError = () => settleBackdrop(false);
+      backdrop.addEventListener("load", onBackdropLoad);
+      backdrop.addEventListener("error", onBackdropError);
+      // Cover a cache completion between the initial check and binding.
+      if (backdrop.complete) {
+        if (backdrop.naturalWidth) onBackdropLoad();
+        else onBackdropError();
+      }
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const posterFocusButton = document.querySelector("[data-poster-focus]");
     const posterFocusBackdrop = document.querySelector(

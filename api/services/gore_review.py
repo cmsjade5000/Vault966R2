@@ -106,8 +106,10 @@ def card(db: Session, mid: int, actor: int) -> dict:
     )
 
 
-def save(db: Session, mid: int, actor: int, proof: str, level: Level):
-    """Save only the specified movie-level gore label."""
+def save(
+    db: Session, mid: int, actor: int, proof: str, level: Level, *, scares: Level | None = None
+):
+    """Save checked content labels without altering other movie facts."""
     try:
         db.rollback()
         if db.get_bind().dialect.name == "sqlite":
@@ -131,6 +133,19 @@ def save(db: Session, mid: int, actor: int, proof: str, level: Level):
                 )
             )
             movie.gore_level = value
+        if scares is not None:
+            scare_value = None if scares == "unknown" else scares
+            if movie.scare_level != scare_value:
+                db.add(
+                    MovieReviewCheck(
+                        movie_id=mid,
+                        checked_by_profile_id=actor,
+                        issue_type="scares_review",
+                        issue_fingerprint=secrets.token_hex(32),
+                        decision=f"{movie.scare_level or 'unknown'}>{scares}",
+                    )
+                )
+                movie.scare_level = scare_value
         db.commit()
         return {"id": mid, "level": value}
     except HTTPException:

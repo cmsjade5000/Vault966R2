@@ -43,6 +43,17 @@
   </div>
 
   {% include "partials/movies/review_workbench.html" %}
+  {% if can_manage_health and franchise_holds %}
+  <details class="page-shell source-health" id="franchise-review">
+    <summary class="source-health__summary"><h2>Collection identity review</h2><strong>{{ franchise_holds|length }}</strong></summary>
+    <p>These titles have conflicting or incomplete franchise identity evidence. No saved collection is changed automatically.</p>
+    <ul>
+    {% for id, title, reason in franchise_holds %}
+      <li><a href="/ui/movies/{{ id }}">{{ title }}</a> · {{ reason }}</li>
+    {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 
   {% if can_manage_health %}
   <details class="page-shell source-health" id="source-synchronization">

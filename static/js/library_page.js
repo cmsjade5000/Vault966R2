@@ -90,6 +90,14 @@
       "year_max",
       "runtime_min",
       "runtime_max",
+      "actor_id",
+      "director_id",
+      "collection",
+      "story_group",
+      "owned_4k",
+      "imdb_min",
+      "rt_min",
+
       "semantic",
       "page",
     ].forEach((key) => url.searchParams.delete(key));
@@ -108,6 +116,14 @@
       "year_max",
       "runtime_min",
       "runtime_max",
+      "actor_id",
+      "director_id",
+      "collection",
+      "story_group",
+      "owned_4k",
+      "imdb_min",
+      "rt_min",
+
       "semantic",
       "view",
     ].forEach((key) => {
@@ -175,6 +191,13 @@
       "year_max",
       "runtime_min",
       "runtime_max",
+      "actor_id",
+      "director_id",
+      "collection",
+      "story_group",
+      "owned_4k",
+      "imdb_min",
+      "rt_min",
     ].forEach((key) => {
       const value = values[key];
       if (value !== undefined && value !== null && String(value).trim()) {
@@ -265,6 +288,20 @@
     shell.dataset.libraryInitialized = "true";
 
     const form = document.getElementById("filters-form");
+    const browseInputs = Array.from(
+      form?.querySelectorAll("[data-browse-filter]") || [],
+    );
+    const browseInput = (key) =>
+      browseInputs.find((input) => input.dataset.browseFilter === key);
+    const disposeHints = window.VaultSearchExamples?.init(shell);
+    document
+      .querySelector("[data-owned-4k-toggle]")
+      ?.addEventListener("click", () => {
+        const input = browseInput("owned_4k");
+        if (!input) return;
+        input.value = input.value ? "" : "1";
+        loadLibraryUrl(buildFormSubmitUrl(form, window.location.href));
+      });
     const dialog = document.querySelector("[data-filters-dialog]");
     const searchInput = document.getElementById("search-q");
     const genresInput = document.getElementById("genres-input");
@@ -350,6 +387,7 @@
         if (!nextShell) throw new Error("Library results shell missing");
 
         const importedShell = document.importNode(nextShell, true);
+        disposeHints?.();
         shell.replaceWith(importedShell);
         if (replace) {
           window.history.replaceState({}, "", url);
@@ -488,6 +526,10 @@
         runtimeMax: runtimeInput?.value || "",
         yearLabel: getYearLabel(),
       });
+      for (const input of browseInputs)
+        if (input.value) {
+          items.push({ kind: "genre", label: input.dataset.label });
+        }
       if (summary) {
         summary.replaceChildren(
           ...items.map((item) => {
@@ -681,6 +723,9 @@
     });
 
     resetButton?.addEventListener("click", () => {
+      browseInputs.forEach((input) => {
+        input.value = "";
+      });
       selectedGenres.clear();
       selectedMoods.clear();
       if (genresInput) genresInput.value = "";
@@ -701,6 +746,8 @@
     syncFilterUi();
 
     const clearFilter = (key, value) => {
+      const browse = browseInput(key);
+      if (browse) browse.value = "";
       if (key === "q") {
         const nextUrl = buildClearFilterUrl(window.location.href, "q");
         loadLibraryUrl(nextUrl, { message: "Clearing search…" });
@@ -751,7 +798,8 @@
         yearMinInput?.value ||
         yearMaxInput?.value ||
         runtimeInput?.value ||
-        presetInput?.value,
+        presetInput?.value ||
+        browseInputs.some((input) => Boolean(input.value)),
       );
       recordEvent(
         document.getElementById("search-q")?.value
@@ -857,6 +905,9 @@
           year_min: yearMinInput?.value || "",
           year_max: yearMaxInput?.value || "",
           runtime_max: runtimeInput?.value || "",
+          ...Object.fromEntries(
+            browseInputs.map((input) => [input.name, input.value]),
+          ),
         });
         const response = await fetch(`/movies/picks?${params.toString()}`);
         if (response.status === 404) {
