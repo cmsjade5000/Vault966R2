@@ -17,7 +17,7 @@
 
     <form method="get" action="/ui/movies" id="filters-form" data-base-action="/ui/movies">
       {% for key in extra_filter_keys %}
-      <input type="hidden" name="{{ key }}" data-browse-filter="{{ key }}" value="{{ extra_filters.get(key, ('', ''))[0] }}" data-label="{{ extra_filters.get(key, ('', ''))[1] }}">
+      <input type="hidden" name="{{ key }}" data-browse-filter="{{ key }}" value="{{ extra_filters.get(key, ('', ''))[0] }}" data-label="{{ extra_filters.get(key, ('', ''))[1] }}"{% if key == "owned_4k" and key not in extra_filters %} disabled{% endif %}>
       {% endfor %}
       <section class="library-search-panel" aria-label="Search your Vault">
         <label class="sr-only" for="search-q">Search your Vault</label>

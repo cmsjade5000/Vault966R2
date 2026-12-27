@@ -1,6 +1,7 @@
 import html
 import json
 import re
+from html.parser import HTMLParser
 
 from api.models.movie import Movie
 from api.models.person import Person, Role, RoleType
@@ -96,6 +97,7 @@ def test_admin_content_editor_saves_only_labels(client, db_session, login_profil
         route, data=data, headers={"Origin": "http://testserver"}, follow_redirects=False
     )
     assert saved.status_code == 303
+    assert saved.headers["location"] == f"/ui/movies/{movie_id}"
     db_session.expire_all()
     current = db_session.get(Movie, movie_id)
     assert current.scare_level == "low" and current.gore_level == "moderate"
@@ -106,3 +108,35 @@ def test_admin_content_editor_saves_only_labels(client, db_session, login_profil
         ).status_code
         == 409
     )
+
+
+def test_native_search_submits_only_active_4k_filter(client, db_session):
+    class NativeForm(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.in_form = False
+            self.values = {}
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "form" and attrs.get("id") == "filters-form":
+                self.in_form = True
+            if self.in_form and tag == "input" and "name" in attrs and "disabled" not in attrs:
+                self.values[attrs["name"]] = attrs.get("value", "")
+
+        def handle_endtag(self, tag):
+            if tag == "form":
+                self.in_form = False
+
+    db_session.add_all([Movie(title="Native HD"), Movie(title="Native UHD", owned_4k=True)])
+    db_session.commit()
+    for filter_params, expected in [({}, None), ({"owned_4k": 1}, "1")]:
+        page = client.get("/ui/movies", params={"_filters": 1, **filter_params})
+        form = NativeForm()
+        form.feed(page.text)
+        assert form.values.get("owned_4k") == expected
+        form.values["q"] = "Native"
+        result = client.get("/ui/movies", params=form.values)
+        assert result.status_code == 200
+        assert "Native UHD" in result.text
+        assert ("Native HD" in result.text) == (expected is None)

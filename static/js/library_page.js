@@ -293,13 +293,17 @@
     );
     const browseInput = (key) =>
       browseInputs.find((input) => input.dataset.browseFilter === key);
+    const setBrowseInputValue = (input, value) => {
+      input.value = value;
+      if (input.name === "owned_4k") input.disabled = !value;
+    };
     const disposeHints = window.VaultSearchExamples?.init(shell);
     document
       .querySelector("[data-owned-4k-toggle]")
       ?.addEventListener("click", () => {
         const input = browseInput("owned_4k");
         if (!input) return;
-        input.value = input.value ? "" : "1";
+        setBrowseInputValue(input, input.value ? "" : "1");
         loadLibraryUrl(buildFormSubmitUrl(form, window.location.href));
       });
     const dialog = document.querySelector("[data-filters-dialog]");
@@ -723,9 +727,7 @@
     });
 
     resetButton?.addEventListener("click", () => {
-      browseInputs.forEach((input) => {
-        input.value = "";
-      });
+      browseInputs.forEach((input) => setBrowseInputValue(input, ""));
       selectedGenres.clear();
       selectedMoods.clear();
       if (genresInput) genresInput.value = "";
@@ -747,7 +749,7 @@
 
     const clearFilter = (key, value) => {
       const browse = browseInput(key);
-      if (browse) browse.value = "";
+      if (browse) setBrowseInputValue(browse, "");
       if (key === "q") {
         const nextUrl = buildClearFilterUrl(window.location.href, "q");
         loadLibraryUrl(nextUrl, { message: "Clearing search…" });
