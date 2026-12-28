@@ -42,8 +42,9 @@ make codex.live
 - `codex.full` runs Python/JS lint and tests plus the CI OpenAPI/generated-client
   drift check using the same Python interpreter and an in-memory SQLite
   configuration. A generated-file difference fails the full check.
-- `codex.live` restarts the deployed macOS service and checks live HTTP routes;
-  use it only for an authorized live-service change.
+- `codex.live` restarts the deployed macOS service and checks live HTTP routes,
+  including security headers on representative HTML and JSON responses; use it
+  only for an authorized live-service change.
 
 Run focused tests while iterating, then use the narrowest target that proves the
 changed behavior. For shared application changes, finish with `make codex.live`.
@@ -54,9 +55,44 @@ The iPad uses the deployed app under
 `~/Library/Application Support/Vault966/app`, not the repository checkout.
 After Python, template, CSS, JavaScript, config, or dependency changes:
 
-1. Run `scripts/vault_service.sh restart` or `make codex.live`.
+1. Use the authorized release activation workflow in the
+   [macOS release runbook](macos-release-runbook.md), or for legacy deployments
+   only, `scripts/vault_service.sh restart` or `make codex.live`.
 2. Verify the affected route or asset through `http://127.0.0.1:8000`.
 3. Do not edit the deployed app directly unless recovering the service.
+
+After activation, run these read-only probes against the loopback service. They
+do not start or restart any service, read login credentials, or follow redirects:
+
+```bash
+scripts/vault_service.sh verify /readyz 200 application/json
+scripts/vault_service.sh verify /health 200 application/json --security-headers
+scripts/vault_service.sh verify /login 200 text/html --security-headers
+
+# Verify an affected static file from the reviewed release, not the old live copy.
+digest="$(shasum -a 256 static/css/base.css | awk '{print $1}')"
+scripts/vault_service.sh verify /static/css/base.css 200 text/css --sha256 "$digest"
+
+# An authenticated deployment normally redirects a signed-out library request.
+scripts/vault_service.sh verify /ui/movies 302 none /login --security-headers
+```
+
+Use the command separately for each affected route or asset; it requires the
+exact initial HTTP status, MIME type (without charset; use `none` for an absent
+Content-Type), and Location for a redirect. Set Location to the expected
+signed-out/pre-setup destination for the deployment. Use only safe, read-only
+paths, never a URL containing a token or credentials. A redirect check proves
+the sign-in gate, not the authenticated movie view; verify the latter separately.
+
+`--security-headers` checks the app's current CSP and key browser protection
+headers on the requested response; deliberate policy changes must update the
+check. HSTS is an HTTPS-only contract, not checked by this direct HTTP probe.
+`--sha256` detects stale content even when status and MIME are correct. For a
+static asset, use the hash of the expected artifact bytes; do not derive the
+expected digest by hashing the live response or an unreviewed checkout.
+Either option may be used independently or together. Failure is nonzero and
+identifies the failing route and contract; the command never prints body bytes,
+cookies, or authorization headers.
 
 ## Noisy Artifacts
 

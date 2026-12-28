@@ -91,7 +91,10 @@ installation:
    existing database, and switches the two app/runtime pointers. Save its receipt.
 6. Use `vault_service.sh start`, which loads existing plists without redeploying.
    Check the source/runtime identities, `/readyz`, unauthenticated redirects,
-   actual login and a read-only iPad browsing route. Inspect fresh errors without
+   actual login and a read-only iPad browsing route. Use the
+   [expanded live verifier](codex-runbook.md#live-service-contract) for the affected
+   surfaces, including representative security headers and expected artifact
+   SHA-256 for changed CSS/JS. Inspect fresh errors without
    copying personal data into a report. If checks fail, stop all jobs, rollback
    with the saved receipt and explicit live flags, then start the previous app.
 

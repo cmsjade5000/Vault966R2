@@ -1,3 +1,4 @@
+import hashlib
 import os
 import shlex
 import shutil
@@ -7,6 +8,10 @@ import sys
 import textwrap
 import time
 from pathlib import Path
+
+import pytest
+
+from api.config import settings
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "scripts" / "vault_runtime.sh"
@@ -48,12 +53,18 @@ def runtime_env(tmp_path: Path, python_script: str, curl_exit: int) -> dict[str,
     return env
 
 
-def _curl_headers(status: str, content_type: str | None = None, location: str | None = None) -> str:
+def _curl_headers(
+    status: str,
+    content_type: str | None = None,
+    location: str | None = None,
+    extra_headers: tuple[tuple[str, str], ...] = (),
+) -> str:
     lines = [f"HTTP/1.1 {status} Test"]
     if content_type:
         lines.append(f"Content-Type: {content_type}")
     if location:
         lines.append(f"Location: {location}")
+    lines.extend(f"{name}: {value}" for name, value in extra_headers)
     return "\\r\\n".join(lines) + "\\r\\n\\r\\n"
 
 
@@ -65,11 +76,17 @@ def verify_env(
     location: str | None = None,
     followed_status: str | None = None,
     followed_content_type: str | None = None,
+    extra_headers: tuple[tuple[str, str], ...] = (),
+    body_bytes: bytes = b"",
+    curl_exit: int = 0,
+    interim_headers: str = "",
 ) -> tuple[dict[str, str], Path]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     calls = tmp_path / "curl-calls"
-    initial_headers = _curl_headers(status, content_type, location)
+    body_fixture = tmp_path / "fixture-body"
+    body_fixture.write_bytes(body_bytes)
+    initial_headers = interim_headers + _curl_headers(status, content_type, location, extra_headers)
     final_headers = _curl_headers(
         followed_status or status,
         followed_content_type if followed_status else content_type,
@@ -101,7 +118,7 @@ def verify_env(
               ;;
           esac
         done
-        : > "$body"
+        cp {shlex.quote(str(body_fixture))} "$body"
         if (( follow )) && [[ -n {shlex.quote(followed_status or '')} ]]; then
           printf '%b' {shlex.quote(final_headers)} > "$headers"
           printf '%s' {shlex.quote(followed_status or '')}
@@ -109,6 +126,7 @@ def verify_env(
           printf '%b' {shlex.quote(initial_headers)} > "$headers"
           printf '%s' {shlex.quote(status)}
         fi
+        exit {curl_exit}
         """,
     )
 
@@ -244,6 +262,234 @@ def test_verify_requires_the_exact_redirect_location(tmp_path: Path) -> None:
     assert "returned Location /login; expected /setup" in rejected.stderr
 
 
+def run_verify(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["/bin/bash", str(SERVICE), "verify", *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+
+
+# Feed the script the actual headers produced by the in-process test app, not
+# a second handwritten approximation of its policy. No real service is used.
+@pytest.mark.parametrize(
+    ("path", "status", "mime"),
+    [
+        ("/health", "200", "application/json"),
+        ("/login", "200", "text/html"),
+        ("/static/css/base.css", "200", "text/css"),
+    ],
+)
+def test_verify_checks_security_headers_on_actual_app_contract(
+    tmp_path: Path, client, path: str, status: str, mime: str
+) -> None:
+    response = client.get(path, follow_redirects=False)
+    assert str(response.status_code) == status
+    env, calls = verify_env(
+        tmp_path,
+        status=status,
+        content_type=response.headers["content-type"],
+        body_bytes=response.content,
+        extra_headers=tuple(
+            (name, value)
+            for name, value in response.headers.multi_items()
+            if name.lower() != "content-type"
+        ),
+    )
+    options = ["--security-headers"]
+    if mime == "text/css":
+        options.extend(["--sha256", hashlib.sha256(response.content).hexdigest()])
+    result = run_verify(env, path, status, mime, *options)
+    assert result.returncode == 0, result.stderr
+    assert "Security headers: verified" in result.stdout
+    assert calls.read_text().splitlines()[0] == "--disable"
+    assert "--noproxy" in calls.read_text().splitlines()
+    assert "--globoff" in calls.read_text().splitlines()
+    assert "--location" not in calls.read_text().splitlines()
+    assert not list(tmp_path.glob("vault966-verify.*"))
+
+
+@pytest.mark.parametrize(
+    ("path", "status", "mime", "expected_location"),
+    [
+        ("/ui/movies", "302", "none", "/login"),
+        ("/movies/", "401", "application/json", None),
+    ],
+)
+def test_verify_checks_signed_out_routes(
+    tmp_path: Path,
+    client,
+    monkeypatch,
+    path: str,
+    status: str,
+    mime: str,
+    expected_location: str | None,
+) -> None:
+    monkeypatch.setattr(settings, "disable_auth", False)
+    monkeypatch.setattr(settings, "login_access_key", "synthetic-key")
+    monkeypatch.setattr(settings, "login_passcode", "synthetic-passcode")
+    response = client.get(path, follow_redirects=False)
+    assert str(response.status_code) == status
+    assert response.headers.get("location") == expected_location
+    env, _ = verify_env(
+        tmp_path,
+        status=status,
+        content_type=response.headers.get("content-type"),
+        location=response.headers.get("location"),
+        extra_headers=tuple(
+            (name, value)
+            for name, value in response.headers.multi_items()
+            if name.lower() not in {"location", "content-type"}
+        ),
+    )
+    args = [path, status, mime] + ([expected_location] if expected_location else [])
+    result = run_verify(env, *args, "--security-headers")
+    assert result.returncode == 0, result.stderr
+    assert "Security headers: verified" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "content-security-policy",
+        "x-content-type-options",
+        "x-frame-options",
+        "referrer-policy",
+        "permissions-policy",
+        "cross-origin-opener-policy",
+        "cross-origin-resource-policy",
+    ],
+)
+@pytest.mark.parametrize("corruption", ["missing", "bad", "duplicate"])
+def test_verify_rejects_security_header_regressions(
+    tmp_path: Path, client, header: str, corruption: str
+) -> None:
+    response = client.get("/health", follow_redirects=False)
+    headers = [
+        (name, value)
+        for name, value in response.headers.multi_items()
+        if name.lower() != "content-type" and (name.lower() != header or corruption == "duplicate")
+    ]
+    if corruption != "missing":
+        headers.append((header.upper(), "bad-header-value"))
+    env, _ = verify_env(
+        tmp_path,
+        status="200",
+        content_type="application/json",
+        extra_headers=tuple(headers),
+    )
+
+    result = run_verify(env, "/health", "200", "application/json", "--security-headers")
+
+    assert result.returncode == 1
+    assert "/health" in result.stderr
+    assert header in result.stderr.lower()
+    assert "bad-header-value" not in result.stderr
+    assert not list(tmp_path.glob("vault966-verify.*"))
+
+
+def test_verify_checks_served_bytes_instead_of_only_asset_mime(tmp_path: Path) -> None:
+    # Both versions could be served as valid CSS; only the expected bytes pass.
+    expected = b".hero{color:blue}"
+    digest = hashlib.sha256(expected).hexdigest()
+    env, _ = verify_env(
+        tmp_path, status="200", content_type="TEXT/CSS; charset=utf-8", body_bytes=expected
+    )
+    accepted = run_verify(
+        env, "/static/css/base.css", "200", "text/css", "--sha256", digest.upper()
+    )
+    assert accepted.returncode == 0, accepted.stderr
+    assert f"SHA-256: {digest}" in accepted.stdout
+
+    env, _ = verify_env(
+        tmp_path, status="200", content_type="text/css", body_bytes=b".hero{color:red}"
+    )
+    rejected = run_verify(env, "/static/css/base.css", "200", "text/css", "--sha256", digest)
+    assert rejected.returncode == 1
+    assert "/static/css/base.css" in rejected.stderr
+    assert f"expected {digest}" in rejected.stderr
+    assert ".hero" not in rejected.stderr
+    assert not list(tmp_path.glob("vault966-verify.*"))
+
+
+def test_verify_reads_final_response_headers_after_interim_block(tmp_path: Path) -> None:
+    env, _ = verify_env(
+        tmp_path,
+        status="200",
+        content_type="text/css",
+        interim_headers=_curl_headers("103", "application/json"),
+    )
+    result = run_verify(env, "/static/css/base.css", "200", "text/css")
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("status", "mime", "location", "duplicate"),
+    [
+        ("200", "text/css", None, ("content-type", "text/html")),
+        ("302", "none", "/login", ("LOCATION", "/setup")),
+    ],
+)
+def test_verify_rejects_ambiguous_response_contract(
+    tmp_path: Path, status: str, mime: str, location: str | None, duplicate: tuple[str, str]
+) -> None:
+    env, _ = verify_env(
+        tmp_path,
+        status=status,
+        content_type=None if mime == "none" else mime,
+        location=location,
+        extra_headers=(duplicate,),
+    )
+    args = ["/example", status, mime] + ([location] if location else [])
+    result = run_verify(env, *args)
+    assert result.returncode == 1
+    assert "duplicate" in result.stderr
+    assert duplicate[0].lower() in result.stderr.lower()
+    assert not list(tmp_path.glob("vault966-verify.*"))
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--sha256",),
+        ("--sha256", "not-a-digest"),
+        ("--sha256", "a" * 64, "--sha256", "b" * 64),
+        ("--security-headers", "--security-headers"),
+        ("--unknown",),
+    ],
+)
+def test_verify_rejects_invalid_options_before_request(
+    tmp_path: Path, args: tuple[str, ...]
+) -> None:
+    env, calls = verify_env(tmp_path, status="200", content_type="text/css")
+    result = run_verify(env, "/static/css/base.css", "200", "text/css", *args)
+    assert result.returncode == 2
+    assert not calls.exists()
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["https://elsewhere.example/login", "//elsewhere.example/login", "/some path", "/x#fragment"],
+)
+def test_verify_rejects_nonlocal_or_ambiguous_path_before_request(
+    tmp_path: Path, path: str
+) -> None:
+    env, calls = verify_env(tmp_path, status="200", content_type="text/html")
+    result = run_verify(env, path, "200", "text/html")
+    assert result.returncode == 2
+    assert not calls.exists()
+
+
+def test_verify_cleans_up_temp_artifacts_on_transport_failure(tmp_path: Path) -> None:
+    env, _ = verify_env(tmp_path, status="200", content_type="text/html", curl_exit=7)
+    result = run_verify(env, "/login", "200", "text/html")
+    assert result.returncode == 1
+    assert "/login" in result.stderr and "could not be reached" in result.stderr
+    assert not list(tmp_path.glob("vault966-verify.*"))
+
+
 def test_codex_live_requires_database_readiness(tmp_path: Path) -> None:
     project = tmp_path / "project"
     scripts = project / "scripts"
@@ -268,9 +514,9 @@ def test_codex_live_requires_database_readiness(tmp_path: Path) -> None:
     assert result.returncode == 0
     assert calls.read_text().splitlines() == [
         "restart",
-        "verify /health 200 application/json",
+        "verify /health 200 application/json --security-headers",
         "verify /readyz 200 application/json",
-        "verify /login 200 text/html",
+        "verify /login 200 text/html --security-headers",
     ]
     assert "Live service verified: /health, /readyz, and /login" in result.stdout
 

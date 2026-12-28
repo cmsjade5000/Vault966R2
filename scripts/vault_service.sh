@@ -34,7 +34,7 @@ TRUSTED_PROXY_CONFIG="$SUPPORT_DIR/config/trusted_proxy_ips"
 usage() {
   cat <<USAGE
 Usage: scripts/vault_service.sh <install|uninstall|start|stop|restart|status|logs>
-       scripts/vault_service.sh verify <path> <status> <mime|none> [location]
+       scripts/vault_service.sh verify <path> <status> <mime|none> [location] [--security-headers] [--sha256 <digest>]
 
   install    Install, load, and start the macOS background service
   uninstall  Stop and remove the background service
@@ -43,7 +43,8 @@ Usage: scripts/vault_service.sh <install|uninstall|start|stop|restart|status|log
   restart    Reload the service and restart the Vault
   status     Show launchd state and check the HTTP health endpoint
   logs       Follow service output and error logs
-  verify     Require an exact initial status and MIME; redirects also require Location
+  verify     Read-only HTTP contract check; redirects also require Location
+             Optionally assert security headers and SHA-256 of the served bytes
 USAGE
 }
 
@@ -389,19 +390,103 @@ wait_for_health() {
   exit 1
 }
 
-verify_path() {
-  if [[ "$#" -lt 3 || "$#" -gt 4 ]]; then
-    echo "Usage: scripts/vault_service.sh verify <path> <status> <mime|none> [location]" >&2
+# Read exactly one header from the final HTTP response block. Do not accept
+# duplicate security or representation headers, including conflicting values.
+response_header() {
+  local name="$1"
+  local headers="$2"
+  awk -v name="$name" '
+    /^HTTP\/[0-9.]+[[:space:]]/ { count = 0; value = ""; next }
+    {
+      colon = index($0, ":")
+      if (colon && tolower(substr($0, 1, colon - 1)) == tolower(name)) {
+        count++
+        value = substr($0, colon + 1)
+        sub(/^[[:space:]]*/, "", value)
+        sub(/[[:space:]]*$/, "", value)
+      }
+    }
+    END {
+      if (count > 1) exit 2
+      if (count == 1) print value
+    }
+  ' "$headers"
+}
+
+require_security_header() {
+  local name="$1"
+  local expected="$2"
+  local alternate="${3:-}"
+  local actual
+  if ! actual="$(response_header "$name" "$headers")"; then
+    echo "Live verify failed: $url has duplicate $name headers" >&2
+    exit 1
+  fi
+  if [[ "$actual" != "$expected" && ( -z "$alternate" || "$actual" != "$alternate" ) ]]; then
+    # Don't dump arbitrary response headers to the terminal.
+    echo "Live verify failed: $url missing or unexpected $name (expected $expected)" >&2
+    exit 1
+  fi
+}
+
+verify_security_headers() {
+  # This is the direct HTTP contract; HSTS applies only to HTTPS. Changes
+  # to the application's security policy require reviewing this check too.
+  local csp="default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https:; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; font-src 'self' data:; frame-src https://www.youtube-nocookie.com; connect-src 'self'"
+  require_security_header Content-Security-Policy "$csp"
+  require_security_header X-Content-Type-Options nosniff
+  require_security_header X-Frame-Options DENY
+  require_security_header Referrer-Policy strict-origin-when-cross-origin same-origin
+  require_security_header Permissions-Policy 'geolocation=(), microphone=(), camera=(), payment=(), usb=()'
+  require_security_header Cross-Origin-Opener-Policy same-origin
+  require_security_header Cross-Origin-Resource-Policy same-origin
+}
+
+verify_path() (
+  if [[ "$#" -lt 3 ]]; then
+    echo "Usage: scripts/vault_service.sh verify <path> <status> <mime|none> [location] [--security-headers] [--sha256 <digest>]" >&2
     exit 2
   fi
 
   local path="$1"
   local expected_status="$2"
   local expected_mime="$3"
-  local expected_location="${4:-}"
+  local expected_location=""
+  local check_security_headers=0
+  local expected_digest=""
+  shift 3
 
-  if [[ -z "$path" ]]; then
-    echo "Live verify path must not be empty." >&2
+  if [[ "$#" -gt 0 && "$1" != --* ]]; then
+    expected_location="$1"
+    shift
+  fi
+  while (( $# )); do
+    case "$1" in
+      --security-headers)
+        if (( check_security_headers )); then
+          echo "Live verify --security-headers may only be specified once." >&2
+          exit 2
+        fi
+        check_security_headers=1
+        shift
+        ;;
+      --sha256)
+        if [[ "$#" -lt 2 || -n "$expected_digest" || ! "$2" =~ ^[[:xdigit:]]{64}$ ]]; then
+          echo "Live verify --sha256 requires one 64-digit hexadecimal digest." >&2
+          exit 2
+        fi
+        expected_digest="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
+        shift 2
+        ;;
+      *)
+        echo "Live verify unknown option; see usage." >&2
+        exit 2
+        ;;
+    esac
+  done
+
+  if [[ -z "$path" || "$path" =~ [[:space:][:cntrl:]] || "$path" == //* || "$path" == *://* || "$path" == *"#"* ]]; then
+    echo "Live verify requires a local path without whitespace, a URL scheme or a fragment." >&2
     exit 2
   fi
   if [[ ! "$expected_status" =~ ^[1-5][0-9][0-9]$ ]]; then
@@ -427,33 +512,34 @@ verify_path() {
   fi
 
   local url="http://127.0.0.1:8000$path"
-  local headers
-  headers="$(mktemp "${TMPDIR:-/tmp}/vault966-verify-headers.XXXXXX")"
-  local body
-  body="$(mktemp "${TMPDIR:-/tmp}/vault966-verify-body.XXXXXX")"
+  local temporary_directory
+  temporary_directory="$(mktemp -d "${TMPDIR:-/tmp}/vault966-verify.XXXXXX")"
+  trap 'rm -rf "$temporary_directory"' EXIT
+  local headers="$temporary_directory/headers"
+  local body="$temporary_directory/body"
   local status
 
-  if ! status="$(curl --silent --show-error --max-time 10 \
+  # Ignore curlrc, proxies and URL globbing so the probe remains local,
+  # unauthenticated and verifies the initial response without redirects.
+  if ! status="$(curl --disable --noproxy '*' --globoff --silent --show-error --max-time 10 \
     --dump-header "$headers" \
     --output "$body" \
     --write-out '%{http_code}' \
     "$url")"; then
-    rm -f "$headers" "$body"
     echo "Live verify failed: $url could not be reached" >&2
     exit 1
   fi
-
-  local content_type
-  content_type="$(awk 'tolower($0) ~ /^content-type[[:space:]]*:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }' "$headers")"
-  local location
-  location="$(awk 'tolower($0) ~ /^location[[:space:]]*:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }' "$headers")"
-  rm -f "$headers" "$body"
 
   if [[ "$status" != "$expected_status" ]]; then
     echo "Live verify failed: $url returned initial HTTP $status; expected $expected_status" >&2
     exit 1
   fi
 
+  local content_type
+  if ! content_type="$(response_header Content-Type "$headers")"; then
+    echo "Live verify failed: $url has duplicate Content-Type headers" >&2
+    exit 1
+  fi
   local actual_mime="${content_type%%;*}"
   local normalized_actual_mime
   normalized_actual_mime="$(printf '%s' "$actual_mime" | tr '[:upper:]' '[:lower:]')"
@@ -470,16 +556,45 @@ verify_path() {
     exit 1
   fi
 
-  if [[ "$expected_status" =~ ^3[0-9][0-9]$ && "$location" != "$expected_location" ]]; then
-    echo "Live verify failed: $url returned Location ${location:-none}; expected $expected_location" >&2
-    exit 1
+  local location=""
+  if [[ "$expected_status" =~ ^3[0-9][0-9]$ ]]; then
+    if ! location="$(response_header Location "$headers")"; then
+      echo "Live verify failed: $url has duplicate Location headers" >&2
+      exit 1
+    fi
+    if [[ "$location" != "$expected_location" ]]; then
+      echo "Live verify failed: $url returned Location ${location:-none}; expected $expected_location" >&2
+      exit 1
+    fi
+  fi
+
+  if (( check_security_headers )); then
+    verify_security_headers
+  fi
+
+  if [[ -n "$expected_digest" ]]; then
+    local actual_digest
+    if ! actual_digest="$(shasum -a 256 < "$body" | awk '{ print $1 }')"; then
+      echo "Live verify failed: $url could not compute SHA-256" >&2
+      exit 1
+    fi
+    if [[ "$actual_digest" != "$expected_digest" ]]; then
+      echo "Live verify failed: $url SHA-256 $actual_digest; expected $expected_digest" >&2
+      exit 1
+    fi
   fi
 
   echo "Live verify: $url initial HTTP $status MIME ${actual_mime:-none}"
   if [[ -n "$expected_location" ]]; then
     echo "Location: $location"
   fi
-}
+  if (( check_security_headers )); then
+    echo "Security headers: verified"
+  fi
+  if [[ -n "$expected_digest" ]]; then
+    echo "SHA-256: $expected_digest"
+  fi
+)
 
 if [[ "${1:-}" == install || "${1:-}" == restart ]]; then
   if [[ -f "$APP_DIR/../release-manifest.json" || -L "$APP_DIR" ]]; then

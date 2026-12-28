@@ -61,9 +61,9 @@ case "$MODE" in
     ;;
   live)
     scripts/vault_service.sh restart
-    scripts/vault_service.sh verify /health 200 application/json
+    scripts/vault_service.sh verify /health 200 application/json --security-headers
     scripts/vault_service.sh verify /readyz 200 application/json
-    scripts/vault_service.sh verify /login 200 text/html
+    scripts/vault_service.sh verify /login 200 text/html --security-headers
     echo "Live service verified: /health, /readyz, and /login"
     ;;
   status)
