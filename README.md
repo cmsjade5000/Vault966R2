@@ -32,7 +32,9 @@ For Codex-specific workflow guidance, use [AGENTS.md](AGENTS.md) and
 For the Codex for Open Source application narrative, see
 [docs/codex-for-oss.md](docs/codex-for-oss.md).
 For contributor-friendly next steps, see [ROADMAP.md](ROADMAP.md). For safe
-public examples, see [docs/demo-data.md](docs/demo-data.md).
+public examples, see [docs/demo-data.md](docs/demo-data.md). After setting up the
+development environment, run `.venv/bin/python -I scripts/run_demo.py` to
+explore the Library and Vault Health using only disposable synthetic data.
 For the supported lifecycle of archived import tooling, see
 [docs/legacy-etl.md](docs/legacy-etl.md).
 The public repository is
