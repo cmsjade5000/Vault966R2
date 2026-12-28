@@ -4,13 +4,17 @@ from typing import Iterable, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from api.config import settings
 from api.db import get_db
 from api.deps.auth import require_profile_role, require_provider_work_budget, require_same_origin
 from api.models.movie import Movie
+from api.models.person import Person
+from api.services.ui.library_search_examples import library_search_examples
+from core.story_groups import STORY_GROUPS
+from core.collection_identity_rules import uncertainty_reason
 from api.models.source_sync import SourceSnapshot
 from api.schemas.movie import MovieFlagCreate, MovieFlagRead
 from api.services.movie_flags import clear_movie_flag, report_movie_flag, set_movie_flag
@@ -110,7 +114,23 @@ LIBRARY_PRESET_CHIPS = [
 ]
 
 LIBRARY_PAGE_SIZE = 36
+LIBRARY_BROWSE_FILTERS = (
+    "collection",
+    "story_group",
+    "actor_id",
+    "director_id",
+    "owned_4k",
+    "imdb_min",
+    "rt_min",
+)
 LIBRARY_FILTER_QUERY_KEYS = {
+    "collection",
+    "story_group",
+    "actor_id",
+    "director_id",
+    "owned_4k",
+    "imdb_min",
+    "rt_min",
     "q",
     "genres",
     "moods",
@@ -242,6 +262,13 @@ def movies_grid(
     year_min: Optional[str] = Query(default=None),
     year_max: Optional[str] = Query(default=None),
     runtime_max: Optional[str] = Query(default=None),
+    actor_id: str | None = Query(default=None, max_length=9),
+    director_id: str | None = Query(default=None, max_length=9),
+    collection: str | None = Query(default=None, max_length=240),
+    story_group: str | None = Query(default=None, max_length=64),
+    owned_4k: bool | None = Query(default=None),
+    imdb_min: str | None = Query(default=None, max_length=8),
+    rt_min: str | None = Query(default=None, max_length=8),
     page: int = Query(default=1, ge=1),
     order_by: str = Query(default="title_asc"),
     view: str = Query(default="grid", pattern="^(grid|list)$"),
@@ -279,6 +306,13 @@ def movies_grid(
             genres=resolve(genres, "genres"),
             moods=resolve(moods, "moods"),
             order_by=resolve(order_by, "order_by"),
+            collection=resolve(collection, "collection"),
+            story_group=resolve(story_group, "story_group"),
+            actor_id=resolve(actor_id, "actor_id"),
+            director_id=resolve(director_id, "director_id"),
+            owned_4k=resolve(owned_4k, "owned_4k") is True,
+            imdb_min=resolve(imdb_min, "imdb_min"),
+            rt_min=resolve(rt_min, "rt_min"),
         )
     except HTTPException:
         if using_filter_query:
@@ -317,7 +351,24 @@ def movies_grid(
         genres=params.genres,
         moods=params.moods,
         order_by="title_asc",
+        collection=params.collection,
+        story_group=params.story_group,
+        actor_id=params.actor_id,
+        director_id=params.director_id,
+        owned_4k=params.owned_4k,
+        imdb_min=params.imdb_min,
+        rt_min=params.rt_min,
     )
+    manual_filters = MovieFilterParams(
+        actor_id=params.actor_id,
+        director_id=params.director_id,
+        collection=params.collection,
+        story_group=params.story_group,
+        owned_4k=params.owned_4k,
+        imdb_min=params.imdb_min,
+        rt_min=params.rt_min,
+    )
+    semantic_results_used = False
     semantic_intent = None
     if semantic_active and params.q:
         semantic_filters = apply_semantic_query_overrides(params.q, semantic_filters)
@@ -360,7 +411,14 @@ def movies_grid(
             require_provider_work_budget(request, scope="semantic_search")
 
             def apply_semantic_filters(queryset):
-                return apply_filters(queryset, semantic_filters, library_audience_moods=True)
+                return _apply_library_preset(
+                    apply_filters(
+                        apply_filters(queryset, manual_filters, library_audience_moods=True),
+                        semantic_filters,
+                        library_audience_moods=True,
+                    ),
+                    resolved_preset,
+                )
 
             limit = settings.semantic_search_top_k
             if semantic_query_forces_animation(params.q):
@@ -379,6 +437,7 @@ def movies_grid(
                 rows = []
 
             if rows:
+                semantic_results_used = True
                 movies = [row[0] for row in rows]
             else:
                 semantic_active = False
@@ -455,9 +514,34 @@ def movies_grid(
     year_min_value = params.year_min if params.year_min is not None else ""
     year_max_value = params.year_max if params.year_max is not None else ""
 
+    extra_filters = {}
+    for key, role in (("actor_id", "Actor"), ("director_id", "Director")):
+        value = getattr(params, key)
+        if value is not None:
+            person = db.get(Person, value)
+            extra_filters[key] = (
+                str(value),
+                f"{role}: {person.name if person else 'Unknown credit'}",
+            )
+    if params.collection:
+        extra_filters["collection"] = (params.collection, f"Collection: {params.collection}")
+    if params.story_group:
+        group = STORY_GROUPS[params.story_group]
+        extra_filters["story_group"] = (group.key, f"{group.kind}: {group.label}")
+    if params.owned_4k:
+        extra_filters["owned_4k"] = ("1", "Owned in 4K")
+    if params.imdb_min is not None:
+        extra_filters["imdb_min"] = (str(params.imdb_min), f"IMDb {params.imdb_min:.1f}+")
+    if params.rt_min is not None:
+        extra_filters["rt_min"] = (str(params.rt_min), f"RT {params.rt_min}%+")
     context = {
         "request": request,
         "movies": movies,
+        "extra_filters": extra_filters,
+        "extra_filter_keys": LIBRARY_BROWSE_FILTERS,
+        "search_examples": (
+            library_search_examples(filtered_query) if total and not semantic_results_used else []
+        ),
         "q": params.q,
         "genres": genres_value,
         "page": current_page,
@@ -596,6 +680,15 @@ def movies_health(
         "mood_review_count": mood_review_count,
         "mood_review_lane": mood_review_lane,
         "collection_health": collection_health,
+        "franchise_holds": (
+            [
+                (movie.id, movie.title, reason)
+                for movie in db.scalars(select(Movie).order_by(Movie.title))
+                if (reason := uncertainty_reason(movie))
+            ]
+            if active_role == ROLE_ADMIN
+            else []
+        ),
         "source_snapshots": source_snapshots,
         "latest_source_snapshot": latest_source_snapshot,
         "latest_source_summary": snapshot_summary(db, latest_source_snapshot),

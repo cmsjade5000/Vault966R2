@@ -4364,6 +4364,13 @@ export interface operations {
                 year_max?: string | null;
                 runtime_min?: string | null;
                 runtime_max?: string | null;
+                actor_id?: string | null;
+                director_id?: string | null;
+                collection?: string | null;
+                story_group?: string | null;
+                owned_4k?: boolean;
+                imdb_min?: string | null;
+                rt_min?: string | null;
             };
             header?: never;
             path?: never;
@@ -7097,6 +7104,13 @@ export interface operations {
                 year_min?: string | null;
                 year_max?: string | null;
                 runtime_max?: string | null;
+                actor_id?: string | null;
+                director_id?: string | null;
+                collection?: string | null;
+                story_group?: string | null;
+                owned_4k?: boolean | null;
+                imdb_min?: string | null;
+                rt_min?: string | null;
                 page?: number;
                 order_by?: string;
                 view?: string;
