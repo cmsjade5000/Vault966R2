@@ -62,14 +62,16 @@ Run focused tests while iterating. For shared changes, run the relevant wrapper:
 make codex.check
 ```
 
-Use broader checks when the change affects shared behavior:
+Use broader checks when the change affects shared behavior or the API/client
+contract. The full wrapper includes the CI OpenAPI/client drift check;
+`codex.check` remains the quick path without generation:
 
 ```bash
 make codex.full
 ```
 
 Application changes that affect the live iPad service should also be verified
-with:
+with the following command only when restarting the deployed service is authorized:
 
 ```bash
 make codex.live

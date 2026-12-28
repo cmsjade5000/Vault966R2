@@ -14,8 +14,8 @@ no collection data and do not make Board part of this release.
 uv venv --python 3.12 .venv
 uv pip sync --python .venv/bin/python --require-hashes requirements-dev.lock
 npm ci --ignore-scripts
+# The full wrapper includes the OpenAPI/client drift check.
 DATABASE_URL=sqlite:// scripts/codex_check.sh full -q --tb=short -m 'not integration'
-DATABASE_URL=sqlite:// make openapi.check
 .venv/bin/python scripts/vault_release.py build --output /tmp/vault966.tar.gz
 .venv/bin/python scripts/vault_release.py verify --artifact /tmp/vault966.tar.gz
 shasum -a 256 /tmp/vault966.tar.gz

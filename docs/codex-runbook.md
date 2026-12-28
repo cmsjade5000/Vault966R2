@@ -38,9 +38,12 @@ make codex.live
 ```
 
 - `codex.status` prints git state, Codex skill links, and service status.
-- `codex.check` runs the default quick verification suite.
-- `codex.full` runs Python lint, JS lint, Python tests, and JS tests.
-- `codex.live` restarts the deployed macOS service and checks live HTTP routes.
+- `codex.check` runs the default quick verification suite (no client generation).
+- `codex.full` runs Python/JS lint and tests plus the CI OpenAPI/generated-client
+  drift check using the same Python interpreter and an in-memory SQLite
+  configuration. A generated-file difference fails the full check.
+- `codex.live` restarts the deployed macOS service and checks live HTTP routes;
+  use it only for an authorized live-service change.
 
 Run focused tests while iterating, then use the narrowest target that proves the
 changed behavior. For shared application changes, finish with `make codex.live`.
