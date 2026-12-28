@@ -22,6 +22,7 @@ from api.config import settings  # noqa: E402
 from api.db import SessionLocal  # noqa: E402
 from api.models.movie import Movie, MovieIngestProvenance  # noqa: E402
 from api.services.source_sync import get_source_review_queue  # noqa: E402
+from api.utils.artwork_urls import provider_artwork_url  # noqa: E402
 from scripts.backfill_db_backup import backup_active_sqlite_database  # noqa: E402
 from scripts.backfill_posters import normalize_title  # noqa: E402
 
@@ -149,12 +150,11 @@ def omdb_by_title(
 
 def poster_from_tmdb(payload: dict[str, Any] | None) -> str | None:
     path = (payload or {}).get("poster_path")
-    return f"https://image.tmdb.org/t/p/w500{path}" if path else None
+    return provider_artwork_url(f"https://image.tmdb.org/t/p/w500{path}") if path else None
 
 
 def poster_from_omdb(payload: dict[str, Any] | None) -> str | None:
-    value = str((payload or {}).get("Poster") or "").strip()
-    return value if value and value != "N/A" and value.startswith("https://") else None
+    return provider_artwork_url((payload or {}).get("Poster"))
 
 
 def _upsert_provenance(

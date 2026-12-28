@@ -279,6 +279,9 @@ def run_verify(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[s
     [
         ("/health", "200", "application/json"),
         ("/login", "200", "text/html"),
+        ("/ui/movies?q=Matrix", "200", "text/html"),
+        ("/ui/movies/1", "200", "text/html"),
+        ("/ui/discover", "200", "text/html"),
         ("/static/css/base.css", "200", "text/css"),
     ],
 )
@@ -1197,3 +1200,31 @@ def test_watchdog_does_not_restart_healthy_service(tmp_path: Path) -> None:
 
     assert result.returncode == 0
     assert not calls.exists()
+
+
+@pytest.mark.parametrize(
+    ("actual_path", "checked_path"),
+    [
+        ("/login", "/ui/movies?q=Matrix"),
+        ("/ui/movies/1", "/login"),
+    ],
+)
+def test_verify_rejects_wrong_route_specific_artwork_policy(
+    tmp_path, client, actual_path, checked_path
+):
+    response = client.get(actual_path, follow_redirects=False)
+    assert response.status_code == 200
+    env, _ = verify_env(
+        tmp_path,
+        status="200",
+        content_type=response.headers["content-type"],
+        extra_headers=tuple(
+            (name, value)
+            for name, value in response.headers.multi_items()
+            if name.lower() != "content-type"
+        ),
+    )
+    result = run_verify(env, checked_path, "200", "text/html", "--security-headers")
+    assert result.returncode == 1
+    assert checked_path in result.stderr
+    assert "Content-Security-Policy" in result.stderr

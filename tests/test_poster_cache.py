@@ -101,7 +101,8 @@ def test_background_cache_downloads_missing_poster(
         def __exit__(self, *_args):
             return None
 
-        def get(self, source_url):
+        def get(self, source_url, *, follow_redirects):
+            assert follow_redirects is False
             return httpx.Response(
                 200,
                 request=httpx.Request("GET", source_url),

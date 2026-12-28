@@ -60,7 +60,10 @@ def _fetch_movie(client: TestClient, title: str) -> Optional[dict]:
         generator.close()
 
 
-def test_manual_add_creates_movie_with_vudu_tag(client: TestClient, admin_headers: dict[str, str]):
+def test_manual_add_creates_movie_with_vudu_tag(
+    client: TestClient, admin_headers: dict[str, str], monkeypatch
+):
+    monkeypatch.setattr("api.routers.ui.manual_add.cache_movie_posters_safely", lambda *_args: None)
     payload = ManualMovieCreate(
         title="Inception",
         year=2010,
@@ -69,8 +72,8 @@ def test_manual_add_creates_movie_with_vudu_tag(client: TestClient, admin_header
             runtime=148,
             imdb_id="tt1375666",
             tmdb_id=27205,
-            poster_url="https://example.com/poster.jpg",
-            backdrop_url="https://example.com/backdrop.jpg",
+            poster_url="https://m.media-amazon.com/images/M/poster.jpg",
+            backdrop_url="https://image.tmdb.org/t/p/w780/backdrop.jpg",
             genres=["Science Fiction"],
             where_to_watch=["Amazon Prime"],
             imdb_rating=8.8,

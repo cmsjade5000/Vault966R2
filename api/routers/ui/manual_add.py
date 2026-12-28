@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from api.deps.auth import (
 )
 from core.collection_identity_rules import inferred_collection
 from api.models.movie import Genre, Movie, MovieIngestProvenance
+from api.schemas import movie_inputs as inputs
 from api.services.manual_add import (
     append_movie_to_cleaned_csv,
     append_movie_to_enriched_csv,
@@ -28,6 +29,7 @@ from api.services.movie_lookup import (
 from api.services.poster_cache import cache_movie_posters_safely, is_cacheable_poster_source
 from api.services.profiles import ROLE_ADMIN
 from api.utils.providers import merge_providers
+from api.utils.artwork_urls import provider_artwork_url
 from core.genres import split_and_normalize
 from core.movie_metadata import MovieMetadata
 from core.vault_ids import next_vault_id
@@ -36,36 +38,36 @@ router = APIRouter()
 
 
 class ManualMovieMetadata(BaseModel):
-    tmdb_id: Optional[int] = None
-    imdb_id: Optional[str] = None
-    overview: Optional[str] = None
-    runtime: Optional[int] = None
-    poster_url: Optional[str] = None
-    backdrop_url: Optional[str] = None
-    release_date: Optional[str] = None
-    genres: List[str] = Field(default_factory=list)
-    source: Optional[str] = None
-    keywords: List[str] = Field(default_factory=list)
-    where_to_watch: List[str] = Field(default_factory=list)
-    awards: Optional[str] = None
-    certificate: Optional[str] = None
-    imdb_rating: Optional[float] = None
-    imdb_votes: Optional[int] = None
-    metascore: Optional[int] = None
-    tomato_meter: Optional[int] = None
-    tomato_audience: Optional[int] = None
-    rt_score: Optional[int] = None
-    languages: List[str] = Field(default_factory=list)
-    countries: List[str] = Field(default_factory=list)
-    collection: Optional[str] = None
-    last_tmdb_fetch_at: Optional[str] = None
-    last_omdb_fetch_at: Optional[str] = None
-    tmdb_payload_sha: Optional[str] = None
-    omdb_payload_sha: Optional[str] = None
+    tmdb_id: Optional[inputs.PositiveIdInput] = None
+    imdb_id: Optional[inputs.ImdbIdInput] = None
+    overview: Optional[inputs.PlotInput] = None
+    runtime: Optional[inputs.RuntimeInput] = None
+    poster_url: Optional[inputs.ArtworkInput] = None
+    backdrop_url: Optional[inputs.ArtworkInput] = None
+    release_date: Optional[inputs.ShortDateInput] = None
+    genres: inputs.LabelsInput = Field(default_factory=list)
+    source: Optional[inputs.SourceInput] = None
+    keywords: inputs.KeywordsInput = Field(default_factory=list)
+    where_to_watch: inputs.ProviderListInput = Field(default_factory=list)
+    awards: Optional[inputs.AwardsInput] = None
+    certificate: Optional[inputs.CertificateInput] = None
+    imdb_rating: Optional[inputs.RatingInput] = None
+    imdb_votes: Optional[inputs.NonnegativeIntInput] = None
+    metascore: Optional[inputs.PercentInput] = None
+    tomato_meter: Optional[inputs.PercentInput] = None
+    tomato_audience: Optional[inputs.PercentInput] = None
+    rt_score: Optional[inputs.PercentInput] = None
+    languages: inputs.CodeListInput = Field(default_factory=list)
+    countries: inputs.CodeListInput = Field(default_factory=list)
+    collection: Optional[inputs.CollectionInput] = None
+    last_tmdb_fetch_at: Optional[inputs.ShortDateInput] = None
+    last_omdb_fetch_at: Optional[inputs.ShortDateInput] = None
+    tmdb_payload_sha: Optional[inputs.ProvenanceInput] = None
+    omdb_payload_sha: Optional[inputs.ProvenanceInput] = None
 
 
 class ManualMovieCreate(BaseModel):
-    title: str
+    title: inputs.TitleInput
     year: Optional[int] = None
     metadata: Optional[ManualMovieMetadata] = None
     vudu: bool = False
@@ -117,6 +119,11 @@ class ManualMoviePreviewResponse(BaseModel):
     last_omdb_fetch_at: Optional[str] = None
     tmdb_payload_sha: Optional[str] = None
     omdb_payload_sha: Optional[str] = None
+
+    @field_validator("poster_url", "backdrop_url", mode="before")
+    @classmethod
+    def _safe_preview_artwork(cls, value: object) -> str | None:
+        return provider_artwork_url(value)
 
 
 def _ensure_genres(session: Session, names: List[str]) -> List[Genre]:
@@ -201,8 +208,24 @@ def manual_add_movie(
             metadata_dict = {}
         except MovieLookupError:
             metadata_dict = {}
+        # Untrusted provider artwork is optional; do not invalidate otherwise
+        # usable metadata when its image source is unsupported.
+        metadata_dict = {
+            **metadata_dict,
+            "poster_url": provider_artwork_url(metadata_dict.get("poster_url")),
+            "backdrop_url": provider_artwork_url(metadata_dict.get("backdrop_url")),
+        }
 
-    metadata = MovieMetadata.from_mapping(metadata_dict or {})
+    try:
+        metadata = MovieMetadata.from_mapping(metadata_dict or {})
+        # Provider results are normalized first, then checked before writing.
+        # The permissive legacy parser remains unchanged for historical imports.
+        ManualMovieMetadata.model_validate(metadata.to_lookup_dict())
+    except ValidationError:
+        raise HTTPException(
+            status_code=422,
+            detail="Provider metadata is invalid; review the movie before adding it.",
+        ) from None
 
     runtime = metadata.runtime
     overview = metadata.plot

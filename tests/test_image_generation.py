@@ -1,6 +1,7 @@
 """Exercise image generation with synthetic inputs and temporary outputs only."""
 
 from io import BytesIO
+from types import SimpleNamespace
 import random
 
 from PIL import Image
@@ -54,9 +55,11 @@ def test_wallpaper_fetch_decodes_poster_bytes_without_network(monkeypatch, image
     encoded = BytesIO()
     Image.new(mode, (24, 36), "red").save(encoded, format=image_format)
     monkeypatch.setattr(
-        wallpapers.urllib.request, "urlopen", lambda *args, **kwargs: BytesIO(encoded.getvalue())
+        wallpapers.urllib.request,
+        "build_opener",
+        lambda *args: SimpleNamespace(open=lambda *args, **kwargs: BytesIO(encoded.getvalue())),
     )
-    result = wallpapers.fetch_poster("https://example.invalid/poster")
+    result = wallpapers.fetch_poster("https://image.tmdb.org/t/p/w500/poster.jpg")
     assert result is not None
     assert result.mode == "RGB"
     assert result.size == (24, 36)
@@ -66,9 +69,11 @@ def test_wallpaper_fetch_decodes_poster_bytes_without_network(monkeypatch, image
 
 def test_wallpaper_fetch_rejects_invalid_image_bytes(monkeypatch):
     monkeypatch.setattr(
-        wallpapers.urllib.request, "urlopen", lambda *args, **kwargs: BytesIO(b"not an image")
+        wallpapers.urllib.request,
+        "build_opener",
+        lambda *args: SimpleNamespace(open=lambda *args, **kwargs: BytesIO(b"not an image")),
     )
-    assert wallpapers.fetch_poster("https://example.invalid/poster") is None
+    assert wallpapers.fetch_poster("https://image.tmdb.org/t/p/w500/poster.jpg") is None
 
 
 def test_wallpaper_cover_resize_keeps_center_and_rounded_mask_keeps_corners_clear():
@@ -98,3 +103,14 @@ def test_wallpaper_full_size_compositing_rotation_blur_and_png_round_trip(tmp_pa
         assert decoded.mode == "RGB"
         assert decoded.size == (2048, 1536)
         assert decoded.tobytes() == result.tobytes()
+
+
+def test_wallpaper_fetch_rejects_unapproved_url_and_redirect_handler(monkeypatch):
+    def fail_network(*_args):
+        raise AssertionError("Unapproved artwork must not be requested")
+
+    monkeypatch.setattr(wallpapers.urllib.request, "build_opener", fail_network)
+    assert wallpapers.fetch_poster("https://example.invalid/track.jpg") is None
+    assert (
+        wallpapers._NoImageRedirect().redirect_request(None, None, None, None, None, None) is None
+    )

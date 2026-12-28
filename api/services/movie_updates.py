@@ -123,6 +123,8 @@ def _apply_ranged_fields(movie: Movie, payload: MovieUpdate) -> bool:
             raise ValueError(message)
         if value < minimum or (maximum is not None and value > maximum):
             raise ValueError(message)
+        if field_name == "tmdb_id" and value == 0:
+            raise ValueError("TMDB id must be positive")
         changed |= _set_attr(movie, field_name, value)
     return changed
 

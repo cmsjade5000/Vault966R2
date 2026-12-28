@@ -63,6 +63,7 @@ from api.services.session import SESSION_COOKIE_NAME, get_session_secret, parse_
 from api.services.profiles import ROLE_ADMIN, ROLE_REVIEWER
 from api.services.setup import is_setup_complete
 from api.services.trusted_movies import get_untrusted_movie_ids
+from api.utils.artwork_urls import ARTWORK_IMAGE_ORIGINS, restrict_artwork_images
 import api.models  # noqa: F401  # ensure all model mappers are registered
 
 
@@ -307,13 +308,20 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
+        # Only movie-rendering HTML documents receive the provider image
+        # allowlist. Auth redirects, APIs, docs and login retain their contract.
+        image_sources = (
+            " ".join(ARTWORK_IMAGE_ORIGINS)
+            if restrict_artwork_images(request.url.path, response.headers.get("content-type", ""))
+            else "https:"
+        )
         csp = (
             "default-src 'self'; "
             "base-uri 'self'; "
             "form-action 'self'; "
             "frame-ancestors 'none'; "
             "object-src 'none'; "
-            "img-src 'self' data: https:; "
+            f"img-src 'self' data: {image_sources}; "
             "script-src 'self'; "
             "script-src-attr 'none'; "
             "style-src 'self'; "

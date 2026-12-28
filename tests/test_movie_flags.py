@@ -121,8 +121,8 @@ def test_update_movie_metadata_handles_optional_fields(
         "tomato_meter": 89,
         "tomato_audience": 91,
         "rt_score": 95,
-        "poster_url": " https://example.com/poster.jpg ",
-        "backdrop_url": "https://example.com/backdrop.jpg",
+        "poster_url": " https://m.media-amazon.com/images/M/poster.jpg ",
+        "backdrop_url": "https://image.tmdb.org/t/p/w780/backdrop.jpg",
         "where_to_watch": ["Netflix", "Vudu", "Netflix"],
         "keywords": [" neo-noir ", "NEO-NOIR", "", "cyberpunk"],
         "languages": "English, Japanese",
@@ -146,8 +146,8 @@ def test_update_movie_metadata_handles_optional_fields(
     assert body["metascore"] == 90
     assert body["tomato_meter"] == 89
     assert body["tomato_audience"] == 91
-    assert body["poster_url"] == "https://example.com/poster.jpg"
-    assert body["backdrop_url"] == "https://example.com/backdrop.jpg"
+    assert body["poster_url"] == "https://m.media-amazon.com/images/M/poster.jpg"
+    assert body["backdrop_url"] == "https://image.tmdb.org/t/p/w780/backdrop.jpg"
     assert body["where_to_watch"] == ["Netflix", "Vudu"]
     assert body["keywords"] == ["neo-noir", "cyberpunk"]
     assert body["languages"] == "English, Japanese"
@@ -189,6 +189,7 @@ def test_update_movie_uses_terminal_title_year_as_authority(
         ({"tomato_audience": -3}, "Audience score must be between 0 and 100"),
         ({"rt_score": 101}, "Rotten Tomatoes score must be between 0 and 100"),
         ({"tmdb_id": -1}, "TMDB id cannot be negative"),
+        ({"tmdb_id": 0}, "TMDB id must be positive"),
     ],
 )
 def test_update_movie_rejects_invalid_values(

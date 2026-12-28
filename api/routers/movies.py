@@ -781,7 +781,7 @@ def create_movie(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     movie = Movie(
         vault_id=vault_id,
-        title=metadata.title,
+        title=payload.title,
         year=metadata.year,
         runtime=metadata.runtime,
         plot=metadata.plot,

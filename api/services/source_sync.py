@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ElementTree
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
+from api.utils.artwork_urls import provider_artwork_url
 from api.models.movie import Genre, Movie, MovieIngestProvenance
 from api.models.person import Person, Role, RoleType
 from api.models.source_sync import (
@@ -1099,8 +1100,8 @@ def create_movie_from_source_row_metadata(
         tomato_meter=metadata.tomato_meter,
         tomato_audience=metadata.tomato_audience,
         rt_score=metadata.rt_score,
-        poster_url=metadata.poster_url,
-        backdrop_url=metadata.backdrop_url,
+        poster_url=provider_artwork_url(metadata.poster_url),
+        backdrop_url=provider_artwork_url(metadata.backdrop_url),
         where_to_watch=metadata.where_to_watch or None,
         languages=metadata.languages or None,
         countries=metadata.countries or None,

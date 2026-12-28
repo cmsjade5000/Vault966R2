@@ -727,6 +727,7 @@
             ]
           },
           "title": {
+            "maxLength": 300,
             "title": "Title",
             "type": "string"
           },
@@ -758,6 +759,7 @@
           "awards": {
             "anyOf": [
               {
+                "maxLength": 4000,
                 "type": "string"
               },
               {
@@ -769,6 +771,8 @@
           "backdrop_url": {
             "anyOf": [
               {
+                "description": "HTTPS TMDb or IMDb/Amazon provider image URL; blank clears an edit",
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -780,6 +784,7 @@
           "certificate": {
             "anyOf": [
               {
+                "maxLength": 30,
                 "type": "string"
               },
               {
@@ -791,6 +796,7 @@
           "collection": {
             "anyOf": [
               {
+                "maxLength": 600,
                 "type": "string"
               },
               {
@@ -801,21 +807,27 @@
           },
           "countries": {
             "items": {
+              "maxLength": 100,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Countries",
             "type": "array"
           },
           "genres": {
             "items": {
+              "maxLength": 100,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Genres",
             "type": "array"
           },
           "imdb_id": {
             "anyOf": [
               {
+                "maxLength": 20,
+                "pattern": "^(?:tt[0-9]{5,12})?$",
                 "type": "string"
               },
               {
@@ -827,6 +839,8 @@
           "imdb_rating": {
             "anyOf": [
               {
+                "maximum": 10.0,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -838,6 +852,8 @@
           "imdb_votes": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -848,21 +864,26 @@
           },
           "keywords": {
             "items": {
+              "maxLength": 150,
               "type": "string"
             },
+            "maxItems": 300,
             "title": "Keywords",
             "type": "array"
           },
           "languages": {
             "items": {
+              "maxLength": 100,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Languages",
             "type": "array"
           },
           "last_omdb_fetch_at": {
             "anyOf": [
               {
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -874,6 +895,7 @@
           "last_tmdb_fetch_at": {
             "anyOf": [
               {
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -885,6 +907,8 @@
           "metascore": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -896,6 +920,7 @@
           "omdb_payload_sha": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -907,6 +932,7 @@
           "overview": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -918,6 +944,8 @@
           "poster_url": {
             "anyOf": [
               {
+                "description": "HTTPS TMDb or IMDb/Amazon provider image URL; blank clears an edit",
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -929,6 +957,7 @@
           "release_date": {
             "anyOf": [
               {
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -940,6 +969,8 @@
           "rt_score": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -951,6 +982,8 @@
           "runtime": {
             "anyOf": [
               {
+                "maximum": 10080.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -962,6 +995,7 @@
           "source": {
             "anyOf": [
               {
+                "maxLength": 50,
                 "type": "string"
               },
               {
@@ -973,6 +1007,8 @@
           "tmdb_id": {
             "anyOf": [
               {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -984,6 +1020,7 @@
           "tmdb_payload_sha": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -995,6 +1032,8 @@
           "tomato_audience": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1006,6 +1045,8 @@
           "tomato_meter": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1016,8 +1057,10 @@
           },
           "where_to_watch": {
             "items": {
+              "maxLength": 180,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Where To Watch",
             "type": "array"
           }
@@ -1360,6 +1403,7 @@
           "awards": {
             "anyOf": [
               {
+                "maxLength": 4000,
                 "type": "string"
               },
               {
@@ -1371,6 +1415,8 @@
           "backdrop_url": {
             "anyOf": [
               {
+                "description": "HTTPS TMDb or IMDb/Amazon provider image URL; blank clears an edit",
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -1382,6 +1428,7 @@
           "certificate": {
             "anyOf": [
               {
+                "maxLength": 30,
                 "type": "string"
               },
               {
@@ -1393,6 +1440,7 @@
           "collection": {
             "anyOf": [
               {
+                "maxLength": 600,
                 "type": "string"
               },
               {
@@ -1404,12 +1452,15 @@
           "countries": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
                 "items": {
+                  "maxLength": 100,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -1420,14 +1471,18 @@
           },
           "genres": {
             "items": {
+              "maxLength": 100,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Genres",
             "type": "array"
           },
           "imdb_id": {
             "anyOf": [
               {
+                "maxLength": 20,
+                "pattern": "^(?:tt[0-9]{5,12})?$",
                 "type": "string"
               },
               {
@@ -1439,6 +1494,8 @@
           "imdb_rating": {
             "anyOf": [
               {
+                "maximum": 10.0,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -1450,6 +1507,8 @@
           "imdb_votes": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1462,8 +1521,10 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 150,
                   "type": "string"
                 },
+                "maxItems": 300,
                 "type": "array"
               },
               {
@@ -1475,12 +1536,15 @@
           "languages": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
                 "items": {
+                  "maxLength": 100,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -1492,6 +1556,8 @@
           "metascore": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1502,14 +1568,17 @@
           },
           "moods": {
             "items": {
+              "maxLength": 100,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Moods",
             "type": "array"
           },
           "plot": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -1521,6 +1590,8 @@
           "poster_url": {
             "anyOf": [
               {
+                "description": "HTTPS TMDb or IMDb/Amazon provider image URL; blank clears an edit",
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -1532,6 +1603,8 @@
           "rt_score": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1543,6 +1616,8 @@
           "runtime": {
             "anyOf": [
               {
+                "maximum": 10080.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1552,12 +1627,15 @@
             "title": "Runtime"
           },
           "title": {
+            "maxLength": 300,
             "title": "Title",
             "type": "string"
           },
           "tmdb_id": {
             "anyOf": [
               {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -1569,6 +1647,8 @@
           "tomato_audience": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1580,6 +1660,8 @@
           "tomato_meter": {
             "anyOf": [
               {
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1591,6 +1673,7 @@
           "vault_id": {
             "anyOf": [
               {
+                "maxLength": 20,
                 "type": "string"
               },
               {
@@ -1602,12 +1685,15 @@
           "where_to_watch": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
                 "items": {
+                  "maxLength": 180,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -1619,6 +1705,8 @@
           "year": {
             "anyOf": [
               {
+                "maximum": 2100.0,
+                "minimum": 1888.0,
                 "type": "integer"
               },
               {
@@ -3057,6 +3145,7 @@
           "awards": {
             "anyOf": [
               {
+                "maxLength": 4000,
                 "type": "string"
               },
               {
@@ -3068,6 +3157,8 @@
           "backdrop_url": {
             "anyOf": [
               {
+                "description": "HTTPS TMDb or IMDb/Amazon provider image URL; blank clears an edit",
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -3079,6 +3170,7 @@
           "certificate": {
             "anyOf": [
               {
+                "maxLength": 30,
                 "type": "string"
               },
               {
@@ -3090,6 +3182,7 @@
           "collection": {
             "anyOf": [
               {
+                "maxLength": 600,
                 "type": "string"
               },
               {
@@ -3101,12 +3194,15 @@
           "countries": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
                 "items": {
+                  "maxLength": 100,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -3119,8 +3215,10 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 100,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -3132,6 +3230,8 @@
           "imdb_id": {
             "anyOf": [
               {
+                "maxLength": 20,
+                "pattern": "^(?:tt[0-9]{5,12})?$",
                 "type": "string"
               },
               {
@@ -3154,6 +3254,7 @@
           "imdb_votes": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -3166,8 +3267,10 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 150,
                   "type": "string"
                 },
+                "maxItems": 300,
                 "type": "array"
               },
               {
@@ -3179,12 +3282,15 @@
           "languages": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
                 "items": {
+                  "maxLength": 100,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -3220,6 +3326,7 @@
           "metascore": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -3231,6 +3338,7 @@
           "omdb_payload_sha": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -3242,6 +3350,7 @@
           "plot": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -3253,6 +3362,8 @@
           "poster_url": {
             "anyOf": [
               {
+                "description": "HTTPS TMDb or IMDb/Amazon provider image URL; blank clears an edit",
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -3269,6 +3380,7 @@
           "rt_score": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -3280,6 +3392,7 @@
           "runtime": {
             "anyOf": [
               {
+                "maximum": 10080.0,
                 "type": "integer"
               },
               {
@@ -3291,6 +3404,7 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 300,
                 "type": "string"
               },
               {
@@ -3302,6 +3416,7 @@
           "tmdb_etag": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -3313,6 +3428,7 @@
           "tmdb_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -3324,6 +3440,7 @@
           "tmdb_payload_sha": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -3335,6 +3452,7 @@
           "tomato_audience": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -3346,6 +3464,7 @@
           "tomato_meter": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -3358,8 +3477,10 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 180,
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -3371,6 +3492,7 @@
           "year": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {

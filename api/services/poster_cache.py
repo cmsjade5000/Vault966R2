@@ -4,14 +4,13 @@ import hashlib
 import logging
 import mimetypes
 import pathlib
-import re
 import uuid
-from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
 from api.db import SessionLocal
 from api.models.movie import Movie
+from api.utils.artwork_urls import approved_artwork_url
 from api.utils.provider_errors import format_provider_error
 
 logger = logging.getLogger("vault966")
@@ -26,37 +25,12 @@ ALLOWED_IMAGE_TYPES = {
     "image/webp": ".webp",
 }
 MAX_POSTER_BYTES = 2 * 1024 * 1024
-_TMDB_IMAGE_HOSTS = {"image.tmdb.org", "media.themoviedb.org"}
-_TMDB_POSTER_PATH = re.compile(r"^/t/p/[^/]+/[^/]+\.(?:jpg|jpeg|png|webp)$", re.IGNORECASE)
-_AMAZON_IMAGE_HOST = "m.media-amazon.com"
-_AMAZON_POSTER_PATH = re.compile(
-    r"^/images/M/[^/]+\.(?:jpg|jpeg|png|webp)$",
-    re.IGNORECASE,
-)
 
 
 def poster_source_url(value: object, size: str) -> str:
     if size not in ALLOWED_POSTER_SIZES:
         raise ValueError("Unsupported poster size")
-
-    parsed = urlsplit(str(value or "").strip())
-    if (
-        parsed.scheme == "https"
-        and parsed.hostname == _AMAZON_IMAGE_HOST
-        and _AMAZON_POSTER_PATH.fullmatch(parsed.path)
-    ):
-        return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, parsed.query, ""))
-
-    if (
-        parsed.scheme != "https"
-        or parsed.hostname not in _TMDB_IMAGE_HOSTS
-        or not _TMDB_POSTER_PATH.fullmatch(parsed.path)
-    ):
-        raise ValueError("Unsupported poster source")
-
-    parts = parsed.path.split("/")
-    parts[3] = size
-    return urlunsplit(("https", "image.tmdb.org", "/".join(parts), parsed.query, ""))
+    return approved_artwork_url(value, size=size)
 
 
 def is_cacheable_poster_source(value: object) -> bool:
@@ -87,12 +61,13 @@ def download_poster(
     *,
     client: httpx.Client | None = None,
 ) -> pathlib.Path:
+    source_url = approved_artwork_url(source_url)
     cache_dir.mkdir(parents=True, exist_ok=True)
     owns_client = client is None
     if client is None:
         client = httpx.Client(timeout=httpx.Timeout(10.0, connect=3.0))
     try:
-        response = client.get(source_url)
+        response = client.get(source_url, follow_redirects=False)
         response.raise_for_status()
     finally:
         if owns_client:

@@ -17,6 +17,7 @@ from api.deps.auth import (
 )
 from api.models.movie import Movie, MovieIngestProvenance
 from api.models.movie_flag import MovieFlag
+from api.utils.artwork_urls import provider_artwork_url
 from api.models.movie_repair import MovieIdentityRepair
 from api.models.source_sync import SourceFieldDecision
 from api.schemas.common import FOUND_REDIRECT_RESPONSES, SEE_OTHER_REDIRECT_RESPONSES
@@ -771,8 +772,8 @@ def apply_flagged_movie_match(
         "tomato_meter": candidate.get("tomato_meter"),
         "tomato_audience": candidate.get("tomato_audience"),
         "rt_score": candidate.get("rt_score"),
-        "poster_url": candidate.get("poster_url"),
-        "backdrop_url": candidate.get("backdrop_url"),
+        "poster_url": provider_artwork_url(candidate.get("poster_url")),
+        "backdrop_url": provider_artwork_url(candidate.get("backdrop_url")),
         "where_to_watch": candidate.get("where_to_watch"),
         "last_tmdb_fetch_at": candidate.get("last_tmdb_fetch_at"),
         "last_omdb_fetch_at": candidate.get("last_omdb_fetch_at"),
@@ -781,10 +782,16 @@ def apply_flagged_movie_match(
         "genres": candidate.get("genres"),
         "resolve_flag": True,
     }
-    update_payload = MovieUpdate(
-        **{key: value for key, value in update_values.items() if value not in (None, "", [])}
-    )
-    apply_movie_update(db, movie, update_payload)
+    try:
+        update_payload = MovieUpdate(
+            **{key: value for key, value in update_values.items() if value not in (None, "", [])}
+        )
+        apply_movie_update(db, movie, update_payload)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Provider metadata is invalid; review the match before applying it.",
+        ) from None
     _record_manual_match_provenance(db, movie=movie, candidate=candidate)
     db.flush()
     after_values = _repair_snapshot(movie)

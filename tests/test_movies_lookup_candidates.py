@@ -121,7 +121,7 @@ def test_movies_lookup_candidates_success(client, movie_id, monkeypatch):
                     "Response": "True",
                     "Plot": f"OMDb plot {imdb_id}",
                     "Runtime": "142 min",
-                    "Poster": f"https://images.example/{imdb_id}.jpg",
+                    "Poster": f"https://m.media-amazon.com/images/M/{imdb_id}.jpg",
                     "Rated": "R",
                 }
             )

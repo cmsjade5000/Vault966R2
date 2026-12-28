@@ -25,7 +25,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import Any, Dict, Iterable, Optional
-from urllib.parse import urlparse
 
 import httpx
 from sqlalchemy import select
@@ -43,10 +42,8 @@ from api.services import movie_lookup  # noqa: E402
 from api.services.movie_review import get_review_queue  # noqa: E402
 from api.services.source_sync import get_source_review_queue  # noqa: E402
 from api.utils.provider_errors import run_provider_cli  # noqa: E402
+from api.utils.artwork_urls import provider_artwork_url  # noqa: E402
 from scripts.backfill_db_backup import backup_active_sqlite_database  # noqa: E402
-
-TMDB_IMAGE_HOSTS = {"image.tmdb.org", "media.themoviedb.org"}
-TMDB_IMAGE_PATH_RE = re.compile(r"^/t/p/(?:original|w\d+)/[^/]+\.(?:jpe?g|png|webp)$", re.I)
 
 
 class _OpenGraphImageParser(HTMLParser):
@@ -191,7 +188,7 @@ def select_poster_candidate(
 def build_image_url(path: Optional[str], size: str) -> Optional[str]:
     if not path:
         return None
-    return f"https://image.tmdb.org/t/p/{size}{path}"
+    return provider_artwork_url(f"https://image.tmdb.org/t/p/{size}{path}")
 
 
 def extract_image_path(
@@ -230,16 +227,8 @@ def fetch_tmdb_detail(client: httpx.Client, api_key: str, tmdb_id: int) -> Dict[
 
 
 def valid_tmdb_poster_url(value: object) -> Optional[str]:
-    if not isinstance(value, str):
-        return None
-    parsed = urlparse(value.strip())
-    if (
-        parsed.scheme != "https"
-        or parsed.hostname not in TMDB_IMAGE_HOSTS
-        or not TMDB_IMAGE_PATH_RE.fullmatch(parsed.path)
-    ):
-        return None
-    return value.strip()
+    url = provider_artwork_url(value)
+    return url if url and url.startswith("https://image.tmdb.org/") else None
 
 
 def fetch_tmdb_page_match(client: httpx.Client, tmdb_id: int) -> Dict[str, Optional[str]]:
@@ -422,6 +411,7 @@ def main() -> int:
             else:
                 match_source = "none"
 
+            poster_url = provider_artwork_url(poster_url)
             if poster_url:
                 if not args.dry_run:
                     movie.poster_url = poster_url

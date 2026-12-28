@@ -3,14 +3,20 @@ from __future__ import annotations
 import argparse
 import random
 import sqlite3
+import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from api.utils.artwork_urls import provider_artwork_url  # noqa: E402
 
 WIDTH = 2048
 HEIGHT = 1536
@@ -41,28 +47,25 @@ def poster_urls(db_path: Path) -> list[str]:
     return [row[0] for row in rows]
 
 
-def poster_request_url(url: str) -> str:
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme == "https" and parsed.hostname in {
-        "image.tmdb.org",
-        "media.themoviedb.org",
-    }:
-        parts = parsed.path.split("/")
-        if len(parts) >= 5 and parts[1:3] == ["t", "p"]:
-            parts[3] = "w500"
-            return urllib.parse.urlunsplit(
-                ("https", "image.tmdb.org", "/".join(parts), parsed.query, "")
-            )
-    return url
+def poster_request_url(url: str) -> str | None:
+    return provider_artwork_url(url, size="w500")
+
+
+class _NoImageRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 
 def fetch_poster(url: str, *, timeout: float = 15) -> Image.Image | None:
+    source = poster_request_url(url)
+    if source is None:
+        return None
     request = urllib.request.Request(
-        poster_request_url(url),
-        headers={"User-Agent": "Vault966WallpaperGenerator/1.0"},
+        source, headers={"User-Agent": "Vault966WallpaperGenerator/1.0"}
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        opener = urllib.request.build_opener(_NoImageRedirect())
+        with opener.open(request, timeout=timeout) as response:
             data = response.read()
     except (urllib.error.URLError, TimeoutError):
         return None

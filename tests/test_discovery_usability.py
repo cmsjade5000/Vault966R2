@@ -142,7 +142,7 @@ def test_poster_image_url_uses_one_smaller_tmdb_origin() -> None:
         )
         == "https://image.tmdb.org/t/p/w500/example.jpg?language=en"
     )
-    assert poster_image_url("https://example.com/poster.jpg") == ("https://example.com/poster.jpg")
+    assert poster_image_url("https://example.com/poster.jpg") == ""
 
 
 def test_discover_page_renders_watch_tonight_surface(client, db_session) -> None:

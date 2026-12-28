@@ -91,9 +91,7 @@ def test_fetch_tmdb_page_poster_uses_first_valid_open_graph_image() -> None:
         )
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        assert fetch_tmdb_page_poster(client, 603) == (
-            "https://media.themoviedb.org/t/p/w500/poster.jpg"
-        )
+        assert fetch_tmdb_page_poster(client, 603) == ("https://image.tmdb.org/t/p/w500/poster.jpg")
 
 
 def test_fetch_tmdb_page_match_returns_title_and_poster() -> None:
@@ -110,5 +108,5 @@ def test_fetch_tmdb_page_match_returns_title_and_poster() -> None:
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         assert fetch_tmdb_page_match(client, 603) == {
             "title": "The Matrix",
-            "poster_url": "https://media.themoviedb.org/t/p/w500/poster.jpg",
+            "poster_url": "https://image.tmdb.org/t/p/w500/poster.jpg",
         }

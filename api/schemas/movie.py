@@ -7,12 +7,15 @@ from pydantic import (
     Field,
     computed_field,
     field_serializer,
+    field_validator,
     model_validator,
 )
 
 from api.models.person import RoleType
 from api.schemas.person import PersonRead
+from api.schemas import movie_inputs as inputs
 from api.utils.providers import split_providers
+from api.utils.artwork_urls import provider_artwork_url
 from core.enriched_csv import (
     countries_display_from_iso,
     languages_display_from_iso,
@@ -63,8 +66,40 @@ class MovieBase(BaseModel):
 
 
 class MovieCreate(MovieBase):
-    genres: List[str] = Field(default_factory=list)
-    moods: List[str] = Field(default_factory=list)
+    # The read model stays permissive for historical data. Only write
+    # requests have these limits; SQLite does not enforce VARCHAR lengths.
+    title: inputs.TitleInput
+    vault_id: Optional[inputs.VaultIdInput] = None
+    year: Optional[inputs.YearInput] = None
+    runtime: Optional[inputs.RuntimeInput] = None
+    plot: Optional[inputs.PlotInput] = None
+    awards: Optional[inputs.AwardsInput] = None
+    certificate: Optional[inputs.CertificateInput] = None
+    keywords: Optional[inputs.KeywordsInput] = None
+    imdb_id: Optional[inputs.ImdbIdInput] = None
+    tmdb_id: Optional[inputs.PositiveIdInput] = None
+    imdb_rating: Optional[inputs.RatingInput] = None
+    imdb_votes: Optional[inputs.NonnegativeIntInput] = None
+    metascore: Optional[inputs.PercentInput] = None
+    tomato_meter: Optional[inputs.PercentInput] = None
+    tomato_audience: Optional[inputs.PercentInput] = None
+    rt_score: Optional[inputs.PercentInput] = None
+    poster_url: Optional[inputs.ArtworkInput] = None
+    backdrop_url: Optional[inputs.ArtworkInput] = None
+    where_to_watch: Optional[Union[inputs.CodeTextInput, inputs.ProviderListInput]] = None
+    languages: Optional[Union[inputs.CodeTextInput, inputs.CodeListInput]] = None
+    countries: Optional[Union[inputs.CodeTextInput, inputs.CodeListInput]] = None
+    collection: Optional[inputs.CollectionInput] = None
+    genres: inputs.LabelsInput = Field(default_factory=list)
+    moods: inputs.LabelsInput = Field(default_factory=list)
+
+    @field_validator("title")
+    @classmethod
+    def _validate_title(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Title is required")
+        return cleaned
 
 
 class MovieRead(MovieBase):
@@ -142,33 +177,35 @@ class MovieRead(MovieBase):
 
 
 class MovieUpdate(BaseModel):
-    title: Optional[str] = None
-    year: Optional[int] = None
-    runtime: Optional[int] = None
-    plot: Optional[str] = None
-    awards: Optional[str] = None
-    certificate: Optional[str] = None
-    keywords: Optional[List[str]] = None
-    imdb_id: Optional[str] = None
-    tmdb_id: Optional[int] = None
+    # Keep the existing service-level 400 errors for invalid numeric ranges
+    # and blank titles. New constraints guard size/format and integer overflow.
+    title: Optional[inputs.TitleInput] = None
+    year: Optional[inputs.DbIntInput] = None
+    runtime: Optional[inputs.RuntimeUpdateInput] = None
+    plot: Optional[inputs.PlotInput] = None
+    awards: Optional[inputs.AwardsInput] = None
+    certificate: Optional[inputs.CertificateInput] = None
+    keywords: Optional[inputs.KeywordsInput] = None
+    imdb_id: Optional[inputs.ImdbIdInput] = None
+    tmdb_id: Optional[inputs.DbIntInput] = None
     imdb_rating: Optional[float] = None
-    imdb_votes: Optional[int] = None
-    metascore: Optional[int] = None
-    tomato_meter: Optional[int] = None
-    tomato_audience: Optional[int] = None
-    poster_url: Optional[str] = None
-    backdrop_url: Optional[str] = None
-    where_to_watch: Optional[List[str]] = None
-    languages: Optional[Union[str, List[str]]] = None
-    countries: Optional[Union[str, List[str]]] = None
-    collection: Optional[str] = None
-    rt_score: Optional[int] = None
+    imdb_votes: Optional[inputs.DbIntInput] = None
+    metascore: Optional[inputs.DbIntInput] = None
+    tomato_meter: Optional[inputs.DbIntInput] = None
+    tomato_audience: Optional[inputs.DbIntInput] = None
+    poster_url: Optional[inputs.ArtworkInput] = None
+    backdrop_url: Optional[inputs.ArtworkInput] = None
+    where_to_watch: Optional[inputs.ProviderListInput] = None
+    languages: Optional[Union[inputs.CodeTextInput, inputs.CodeListInput]] = None
+    countries: Optional[Union[inputs.CodeTextInput, inputs.CodeListInput]] = None
+    collection: Optional[inputs.CollectionInput] = None
+    rt_score: Optional[inputs.DbIntInput] = None
     last_tmdb_fetch_at: Optional[datetime] = None
     last_omdb_fetch_at: Optional[datetime] = None
-    tmdb_etag: Optional[str] = None
-    tmdb_payload_sha: Optional[str] = None
-    omdb_payload_sha: Optional[str] = None
-    genres: Optional[List[str]] = None
+    tmdb_etag: Optional[inputs.ProvenanceInput] = None
+    tmdb_payload_sha: Optional[inputs.ProvenanceInput] = None
+    omdb_payload_sha: Optional[inputs.ProvenanceInput] = None
+    genres: Optional[inputs.LabelsInput] = None
     resolve_flag: bool = False
 
 
@@ -198,6 +235,11 @@ class MovieLookupCandidate(BaseModel):
     where_to_watch: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
     certificate: Optional[str] = None
+
+    @field_validator("poster_url", "backdrop_url", mode="before")
+    @classmethod
+    def _safe_candidate_artwork(cls, value: object) -> str | None:
+        return provider_artwork_url(value)
 
 
 class MovieLookupResponse(BaseModel):
