@@ -13,6 +13,31 @@
       </div>
       <button type="button" class="edit-dialog__close" data-edit-close aria-label="Close edit dialog">×</button>
     </header>
+    {% set detail_edit = movie is defined and content_revision is defined and content_revision %}
+    {% if detail_edit %}
+    <div class="edit-dialog__body">
+    {% endif %}
+    {% if detail_edit %}
+            {% if can_manage_flags %}
+            <details class="detail-content-editor" data-content-editor>
+              <summary>Edit scares &amp; gore</summary>
+              <form action="/ui/movies/{{ movie.id }}/content-levels" method="post" class="detail-content-form">
+                <input type="hidden" name="revision" value="{{ content_revision }}">
+                {% for name, label, selected in [('scare_level', 'Scares', content_movie.scare_level), ('gore_level', 'Gore', content_movie.gore_level)] %}
+                <div class="content-select-field">
+                  <label for="edit-{{ name }}">{{ label }}</label>
+                  <select id="edit-{{ name }}" name="{{ name }}">
+                    {% for value in ('unknown', 'none', 'low', 'moderate', 'high') %}
+                    <option value="{{ value }}"{% if (selected or 'unknown') == value %} selected{% endif %}>{{ value | capitalize }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                {% endfor %}
+                <button class="button-secondary" type="submit">Save content labels</button>
+              </form>
+            </details>
+            {% endif %}
+    {% endif %}
     <form class="edit-form" id="edit-form" autocomplete="off">
       <input type="hidden" id="edit-movie-id" />
       <div class="edit-form__grid">
@@ -78,5 +103,6 @@
         <button type="submit" class="button-primary" id="edit-submit">Save changes</button>
       </div>
     </form>
+    {% if detail_edit %}</div>{% endif %}
   </div>
 </dialog>

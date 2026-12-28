@@ -1,3 +1,7 @@
+import logging
+
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -53,3 +57,23 @@ def test_validation_error_shape(client: TestClient) -> None:
     assert data.get("error_code") == "validation_error"
     assert data.get("request_id") == response.headers["X-Request-ID"]
     assert isinstance(data.get("message"), str) and data.get("message")
+
+
+def test_provider_url_credentials_are_removed_from_httpx_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def provider(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["api_key"] == "fake-key"
+        return httpx.Response(200)
+
+    with caplog.at_level(logging.INFO, logger="httpx"):
+        with httpx.Client(transport=httpx.MockTransport(provider)) as client:
+            client.get(
+                "https://demo:fake-password@provider.invalid:8443/search"
+                "?api_key=fake-key&custom=fake-token#fake-fragment"
+            )
+
+    messages = [record.getMessage() for record in caplog.records if record.name == "httpx"]
+    assert any("GET https://provider.invalid:8443/search " in m and "200" in m for m in messages)
+    for value in ("demo:", "fake-password", "fake-key", "fake-token", "fake-fragment"):
+        assert value not in caplog.text

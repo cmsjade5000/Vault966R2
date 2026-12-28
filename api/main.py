@@ -9,6 +9,7 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -65,6 +66,24 @@ from api.services.trusted_movies import get_untrusted_movie_ids
 import api.models  # noqa: F401  # ensure all model mappers are registered
 
 
+class HttpxURLFilter(logging.Filter):
+    """Remove provider credentials before HTTPX records reach any log handler."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        # HTTPX passes the URL as a positional argument. Copy only the log value
+        # and omit the entire query since provider parameter names vary.
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                (
+                    arg.copy_with(userinfo=b"", query=None, fragment=None)
+                    if isinstance(arg, httpx.URL)
+                    else arg
+                )
+                for arg in record.args
+            )
+        return True
+
+
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {
@@ -86,6 +105,7 @@ def configure_logging() -> None:
         {
             "version": 1,
             "disable_existing_loggers": False,
+            "filters": {"httpx_url": {"()": HttpxURLFilter}},
             "formatters": {
                 "json": {
                     "()": JsonFormatter,
@@ -103,6 +123,7 @@ def configure_logging() -> None:
                 }
             },
             "loggers": {
+                "httpx": {"filters": ["httpx_url"], "level": "INFO", "propagate": True},
                 "uvicorn": {"handlers": ["console"], "level": "INFO"},
                 "uvicorn.error": {
                     "handlers": ["console"],

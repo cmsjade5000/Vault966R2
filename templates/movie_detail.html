@@ -7,11 +7,19 @@
 {% endblock %}
 {% block content %}
   {% if movie %}
+  {% macro person_pill(name, person_id, kind='actor') -%}
+    {% if person_id %}
+    <a class="chip detail-pill detail-pill--browse detail-pill--person" data-person-pill="{{ kind }}"
+      href="{{ library_pill(**{(kind ~ '_id'): person_id}) }}" aria-label="Browse movies {{ 'featuring' if kind == 'actor' else 'directed by' }} {{ name }}">{{ name }}</a>
+    {% else %}
+    <span class="chip detail-pill detail-pill--person">{{ name }}</span>
+    {% endif %}
+  {%- endmacro %}
   <div class="backdrop">
     {% if movie.backdrop_url %}
-    <img src="{{ movie.backdrop_url }}" alt="" />
+    <img src="{{ movie.backdrop_url }}" alt="" data-detail-backdrop decoding="async" />
     {% elif movie.poster_url %}
-    <img src="/ui/posters/{{ movie.id }}/w342" alt="" />
+    <img src="/ui/posters/{{ movie.id }}/w342" alt="" data-detail-backdrop decoding="async" />
     {% endif %}
   </div>
   <div class="detail-wrapper">
@@ -100,14 +108,8 @@
           </span>
           {% endif %}
           {% if movie.year %}<span class="chip chip-year detail-pill detail-pill--year" data-year="{{ movie.year }}">{{ movie.year }}</span>{% endif %}
-          {% for genre in movie.genres %}
-          <span class="chip chip-genre detail-pill detail-pill--genre" data-genre="{{ genre }}">{{ genre }}</span>
-          {% endfor %}
-          {% for mood in movie.moods %}
-          <span class="chip chip-mood detail-pill detail-pill--mood" data-mood="{{ mood }}">{{ mood }}</span>
-          {% endfor %}
-          {% if movie.imdb_rating %}<span class="chip detail-pill detail-pill--rating">IMDb {{ '%.1f'|format(movie.imdb_rating) }}</span>{% endif %}
-          {% if movie.rt_score %}<span class="chip detail-pill detail-pill--rating">RT {{ movie.rt_score }}%</span>{% endif %}
+          {% if movie.imdb_rating is not none %}{% set imdb_display = '%.1f'|format(movie.imdb_rating) %}<a class="chip detail-pill detail-pill--rating detail-pill--browse" data-imdb-pill data-rating-band="{{ 'strong' if imdb_display|float >= 7.5 else ('mixed' if imdb_display|float >= 6 else ('weak' if imdb_display|float >= 4.5 else 'poor')) }}" href="{{ library_pill(imdb_min=imdb_display, order_by='imdb_desc') }}">IMDb {{ imdb_display }}</a>{% else %}<span class="chip detail-pill detail-pill--rating detail-pill--unavailable">IMDb N/A</span>{% endif %}
+          {% if movie.rt_score is not none %}<a class="chip detail-pill detail-pill--rating detail-pill--browse" data-rt-pill data-rating-band="{{ 'strong' if movie.rt_score >= 75 else ('mixed' if movie.rt_score >= 60 else ('weak' if movie.rt_score >= 40 else 'poor')) }}" href="{{ library_pill(rt_min=movie.rt_score, order_by='rt_desc') }}">RT {{ movie.rt_score }}%</a>{% else %}<span class="chip detail-pill detail-pill--rating detail-pill--unavailable">RT N/A</span>{% endif %}
         </div>
         {% if movie.plot or movie.top_billed %}
         <div class="hero-decision" aria-label="Decision information">
@@ -115,12 +117,14 @@
           <p class="hero-synopsis">{{ movie.plot }}</p>
           {% endif %}
           {% if movie.top_billed %}
-          <p class="hero-cast">
+          <div class="hero-cast" data-top-billed>
             <span class="hero-cast__label">Top billed</span>
-            {% for person in movie.top_billed[:3] %}
-              {% if person.name %}{{ person.name }}{% if not loop.last %}, {% endif %}{% endif %}
-            {% endfor %}
-          </p>
+            <div class="hero-cast__pills">
+              {% for person in movie.top_billed[:3] if person.name %}
+                {{ person_pill(person.name, person.person_id) }}
+              {% endfor %}
+            </div>
+          </div>
           {% endif %}
         </div>
         {% endif %}
@@ -185,26 +189,34 @@
     </div>
 
     <div class="sections">
+      {% if movie.genres or movie.collection or story_groups or movie.moods or intensity %}
+      <section class="section-card detail-browse" aria-label="Explore This Movie">
+        <h2>Explore This Movie</h2>
+        {% if movie.genres %}
+        <div class="credit-group"><h3 class="cast-crew-summary__label">Genres</h3>
+          <div class="hero-cast__pills">{% for genre in movie.genres %}<a class="chip detail-pill detail-pill--genre detail-pill--browse" data-genre="{{ genre }}" href="{{ library_pill(genres=genre) }}">{{ genre }}</a>{% endfor %}</div>
+        </div>{% endif %}
+        {% if movie.collection or story_groups %}
+        <div class="credit-group"><h3 class="cast-crew-summary__label">Collection</h3>
+          <div class="hero-cast__pills">
+          {% if movie.collection and (not story_groups or (story_groups | selectattr("key", "equalto", "wizarding-world") | list)) %}<a class="chip detail-pill detail-pill--browse" href="{{ library_pill(collection=movie.collection) }}">{{ movie.collection }}</a>{% endif %}
+          {% for group in story_groups %}<a class="chip detail-pill detail-pill--browse" data-story-group-pill href="{{ library_pill(story_group=group.key) }}">{{ group.label }}</a>{% endfor %}
+          </div>
+        </div>{% endif %}
+        {% if movie.moods %}
+        <div class="credit-group"><h3 class="cast-crew-summary__label">Mood</h3>
+          <div class="hero-cast__pills">{% for mood in movie.moods %}<a class="chip detail-pill detail-pill--mood detail-pill--browse" data-mood="{{ mood }}" href="{{ library_pill(moods=mood) }}">{{ mood }}</a>{% endfor %}</div>
+        </div>{% endif %}
+        {% if intensity %}
+        <div class="credit-group"><h3 class="cast-crew-summary__label">Content intensity</h3><span class="chip detail-pill">{{ intensity }}</span></div>
+        {% endif %}
+      </section>
+      {% endif %}
+
       {% if movie.imdb_rating or movie.rt_score or movie.languages_display or movie.countries_display or movie.collection or movie.top_billed or movie.imdb_id or movie.tmdb_id %}
       <section class="section-card">
         <h2>Ratings &amp; Sources</h2>
         <div class="glance-grid">
-          {% if movie.top_billed %}
-          <div class="glance-item">
-            <span class="glance-label">Top billed</span>
-            <span>
-              {% for person in movie.top_billed %}
-                {% if person.imdb_id %}
-                <a href="https://www.imdb.com/name/{{ person.imdb_id }}/" target="_blank" rel="noreferrer">{{ person.name }}</a>
-                {% else %}
-                {{ person.name }}
-                {% endif %}
-                {% if person.character %} ({{ person.character }}){% endif %}
-                {% if not loop.last %}, {% endif %}
-              {% endfor %}
-            </span>
-          </div>
-          {% endif %}
           {% if movie.imdb_rating %}
           <div class="glance-item">
             <span class="glance-label">IMDb</span>
@@ -227,12 +239,6 @@
           <div class="glance-item">
             <span class="glance-label">Countries</span>
             <span>{{ movie.countries_display | join(', ') }}</span>
-          </div>
-          {% endif %}
-          {% if movie.collection %}
-          <div class="glance-item">
-            <span class="glance-label">Collection</span>
-            <span>{{ movie.collection }}</span>
           </div>
           {% endif %}
           {% if movie.imdb_id or movie.tmdb_id %}
@@ -267,60 +273,73 @@
         {% set actors = roles | selectattr('role_type', 'equalto', 'ACTOR') | list %}
         {% set directors = roles | selectattr('role_type', 'equalto', 'DIRECTOR') | list %}
         {% set writers = roles | selectattr('role_type', 'equalto', 'WRITER') | list %}
-        <ul class="cast-crew-summary">
-          <li>
-            <span class="cast-crew-summary__label">Cast</span>
-            <span class="cast-crew-summary__value">
-              {% if actors %}
-                {% for role in actors[:8] %}
-                  {% if role.person.imdb_id %}
-                  <a href="https://www.imdb.com/name/{{ role.person.imdb_id }}/" target="_blank" rel="noreferrer">{{ role.person.name }}</a>
-                  {% else %}
-                  {{ role.person.name }}
+        <div class="cast-crew-summary">
+          {% if actors %}
+          <section class="credit-group" aria-label="Cast">
+            <h3 class="cast-crew-summary__label">Cast</h3>
+            <ul class="credit-grid" data-cast-grid>
+              {% for role in actors[:8] %}
+              <li class="credit-entry">
+                {{ person_pill(role.person.name, role.person.id) }}
+                {% if role.character_name or role.person.imdb_id %}
+                <span class="credit-meta">
+                  {% if role.character_name %}<small class="credit-character">{{ role.character_name }}</small>{% endif %}
+                  {% if role.person.imdb_id %}<a class="credit-external" href="https://www.imdb.com/name/{{ role.person.imdb_id }}/" target="_blank" rel="noreferrer" aria-label="IMDb profile for {{ role.person.name }}">IMDb ↗</a>{% endif %}
+                </span>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% if actors|length > 8 %}
+            <details class="credit-more">
+              <summary>Show {{ actors|length - 8 }} more cast credits</summary>
+              <ul class="credit-grid">
+                {% for role in actors[8:] %}
+                <li class="credit-entry">
+                  {{ person_pill(role.person.name, role.person.id) }}
+                  {% if role.character_name or role.person.imdb_id %}
+                  <span class="credit-meta">
+                    {% if role.character_name %}<small class="credit-character">{{ role.character_name }}</small>{% endif %}
+                    {% if role.person.imdb_id %}<a class="credit-external" href="https://www.imdb.com/name/{{ role.person.imdb_id }}/" target="_blank" rel="noreferrer" aria-label="IMDb profile for {{ role.person.name }}">IMDb ↗</a>{% endif %}
+                  </span>
                   {% endif %}
-                  {% if role.character_name %} ({{ role.character_name }}){% endif %}{% if not loop.last %}, {% endif %}
+                </li>
                 {% endfor %}
-                {% if actors|length > 8 %}…{% endif %}
-              {% else %}
-                —
-              {% endif %}
-            </span>
-          </li>
-          <li>
-            <span class="cast-crew-summary__label">Director{% if directors|length != 1 %}s{% endif %}</span>
-            <span class="cast-crew-summary__value">
-              {% if directors %}
-                {% for role in directors[:4] %}
-                  {% if role.person.imdb_id %}
-                  <a href="https://www.imdb.com/name/{{ role.person.imdb_id }}/" target="_blank" rel="noreferrer">{{ role.person.name }}</a>
-                  {% else %}
-                  {{ role.person.name }}
-                  {% endif %}{% if not loop.last %}, {% endif %}
-                {% endfor %}
-                {% if directors|length > 4 %}…{% endif %}
-              {% else %}
-                —
-              {% endif %}
-            </span>
-          </li>
-          <li>
-            <span class="cast-crew-summary__label">Writer{% if writers|length != 1 %}s{% endif %}</span>
-            <span class="cast-crew-summary__value">
-              {% if writers %}
-                {% for role in writers[:4] %}
-                  {% if role.person.imdb_id %}
-                  <a href="https://www.imdb.com/name/{{ role.person.imdb_id }}/" target="_blank" rel="noreferrer">{{ role.person.name }}</a>
-                  {% else %}
-                  {{ role.person.name }}
-                  {% endif %}{% if not loop.last %}, {% endif %}
-                {% endfor %}
-                {% if writers|length > 4 %}…{% endif %}
-              {% else %}
-                —
-              {% endif %}
-            </span>
-          </li>
-        </ul>
+              </ul>
+            </details>
+            {% endif %}
+          </section>
+          {% endif %}
+          {% if directors %}
+          <section class="credit-group" aria-label="Directors">
+            <h3 class="cast-crew-summary__label">Director{% if directors|length != 1 %}s{% endif %}</h3>
+            <ul class="credit-grid credit-grid--crew">
+              {% for role in directors %}
+              <li class="credit-entry">
+                {{ person_pill(role.person.name, role.person.id, 'director') }}
+                {% if role.person.imdb_id %}<a class="credit-external" href="https://www.imdb.com/name/{{ role.person.imdb_id }}/" target="_blank" rel="noreferrer" aria-label="IMDb profile for {{ role.person.name }}">IMDb ↗</a>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+          </section>
+          {% endif %}
+          {% if writers %}
+          <section class="credit-group" aria-label="Writers">
+            <h3 class="cast-crew-summary__label">Writer{% if writers|length != 1 %}s{% endif %}</h3>
+            <ul class="credit-grid credit-grid--crew">
+              {% for role in writers %}
+              <li class="credit-entry">
+                {% if role.person.imdb_id %}
+                <a class="chip detail-pill detail-pill--browse detail-pill--person" href="https://www.imdb.com/name/{{ role.person.imdb_id }}/" target="_blank" rel="noreferrer" aria-label="IMDb profile for {{ role.person.name }}">{{ role.person.name }} ↗</a>
+                {% else %}
+                <span class="chip detail-pill detail-pill--person">{{ role.person.name }}</span>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+          </section>
+          {% endif %}
+        </div>
       </section>
       {% endif %}
 

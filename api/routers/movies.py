@@ -158,6 +158,13 @@ def get_pick(
     year_max: Optional[str] = Query(default=None),
     runtime_min: Optional[str] = Query(default=None),
     runtime_max: Optional[str] = Query(default=None),
+    actor_id: str | None = Query(default=None, max_length=9),
+    director_id: str | None = Query(default=None, max_length=9),
+    collection: str | None = Query(default=None, max_length=240),
+    story_group: str | None = Query(default=None, max_length=64),
+    owned_4k: bool = Query(default=False),
+    imdb_min: str | None = Query(default=None, max_length=8),
+    rt_min: str | None = Query(default=None, max_length=8),
     db: Session = Depends(get_db),
 ):
     genre_values = ",".join(value for value in (genres, genre) if value)
@@ -171,6 +178,13 @@ def get_pick(
         genres=genre_values or None,
         moods=mood_values or None,
         order_by="title_asc",
+        collection=collection,
+        story_group=story_group,
+        actor_id=actor_id,
+        director_id=director_id,
+        owned_4k=owned_4k,
+        imdb_min=imdb_min,
+        rt_min=rt_min,
     )
 
     query = (
