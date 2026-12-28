@@ -137,7 +137,7 @@ def test_unhandled_error_uses_the_same_envelope() -> None:
 
 
 def test_openapi_uses_error_response_for_documented_failures(client: TestClient) -> None:
-    schema = client.get("/openapi.json").json()
+    schema = client.app.openapi()
     error_schema = {"$ref": "#/components/schemas/ErrorResponse"}
 
     create_responses = schema["paths"]["/movies/"]["post"]["responses"]
@@ -161,7 +161,7 @@ def test_openapi_uses_error_response_for_documented_failures(client: TestClient)
 
 
 def test_openapi_documents_csv_success_responses(client: TestClient) -> None:
-    schema = client.get("/openapi.json").json()
+    schema = client.app.openapi()
 
     for path in CSV_PATHS:
         success_response = schema["paths"][path]["get"]["responses"]["200"]
@@ -169,7 +169,7 @@ def test_openapi_documents_csv_success_responses(client: TestClient) -> None:
 
 
 def test_openapi_documents_redirect_and_followed_html_responses(client: TestClient) -> None:
-    schema = client.get("/openapi.json").json()
+    schema = client.app.openapi()
 
     for path, method, redirect_status, _, _ in REDIRECT_OPERATIONS:
         responses = schema["paths"][path][method]["responses"]

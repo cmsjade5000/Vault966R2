@@ -73,11 +73,35 @@ make dev          # alias: make devserver; uses .env.local (or .env fallback) au
 ```
 
 Visit http://127.0.0.1:8000/health and http://127.0.0.1:8000/docs.
-`/health`, `/livez`, `/readyz`, `/docs`, `/redoc`, `/openapi.json`, `/login`,
-`/logout`, and `/static/*` are intentionally public; application data routes
-require a login session or admin bearer token. `/livez` reports process-only
-liveness without accessing the database. `/readyz` performs a bounded database
-readiness check and returns HTTP 503 when the database is unavailable.
+`/health`, `/livez`, `/readyz`, `/login`, `/logout`, and `/static/*` are
+intentionally public; application data routes remain subject to their existing
+login-session and route-scoped bearer authorization rules. `/livez` reports
+process-only liveness without accessing the database. `/readyz` performs a
+bounded database readiness check and returns HTTP 503 when unavailable.
+
+### API documentation (local by default)
+
+Swagger UI (`/docs`), ReDoc (`/redoc`), the OpenAPI schema (`/openapi.json`)
+and supporting documentation assets (`/docs-assets/*`) require a direct
+loopback connection by default. Open them on the machine running Vault using
+`127.0.0.1`, `localhost` or `[::1]`; remote clients and proxied/forwarded
+requests are denied even when `DISABLE_AUTH=true`.
+
+For a self-hosted deployment that deliberately exposes API documentation,
+set `VAULT_API_DOCS_POLICY=public` in its configuration. The default is
+`VAULT_API_DOCS_POLICY=local`. Public documentation does not grant access to
+protected API routes. Do not enable public documentation merely to troubleshoot
+a local browser preference.
+
+Both interfaces serve reviewed, version-pinned local browser assets, so no CDN,
+external fonts, validator or browser-side package installation is required.
+Swagger offers interactive endpoint filtering and authorized requests; ReDoc's
+operation sidebar and the browser's Find command work offline (its worker-based
+search is disabled). Source and license details are in
+[the asset manifest](api/assets/api_docs/README.md).
+The unused OAuth2 redirect page is not installed because Vault uses HTTP bearer
+authentication, not OAuth2. Generated clients remain available through
+`make openapi` even when remote documentation is restricted.
 
 ### Always-on Mac Mini service
 
@@ -116,7 +140,8 @@ command waits for the live `/health` endpoint before reporting success. Use
 ### Admin actions
 
 - Set `ADMIN_TOKEN` in `.env` (the example file includes a placeholder).
-- In Swagger UI (`/docs`), click the "Authorize" button and enter `Bearer <your token>`.
+- In local Swagger UI (`/docs`), click "Authorize" and enter the token value
+  (Swagger adds the `Bearer` prefix). Credentials are not persisted by Swagger.
 - Admin-only API endpoints include movie/person creation, role attachments,
   direct Fliclist writes, and collection health refreshes.
 - The live UI uses profile sessions and same-origin form/API requests for

@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -59,6 +59,7 @@ from api.routers import (
     search,
     ui,
 )
+from api.services.api_docs import is_api_docs_path, is_direct_loopback
 from api.services.session import SESSION_COOKIE_NAME, get_session_secret, parse_session_token
 from api.services.profiles import ROLE_ADMIN, ROLE_REVIEWER
 from api.services.setup import is_setup_complete
@@ -305,46 +306,75 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
         return response
 
 
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'; "
+    "object-src 'none'; "
+    "img-src 'self' data: https:; "
+    "script-src 'self'; "
+    "script-src-attr 'none'; "
+    "style-src 'self'; "
+    "style-src-attr 'none'; "
+    "font-src 'self' data:; "
+    "frame-src https://www.youtube-nocookie.com; "
+    "connect-src 'self'"
+)
+
+
+def apply_security_headers(request: Request, response) -> None:
+    # Preserve the movie-rendering provider allowlist while keeping the
+    # default policy on non-movie responses and existing docs route overrides.
+    csp = CONTENT_SECURITY_POLICY
+    if restrict_artwork_images(request.url.path, response.headers.get("content-type", "")):
+        csp = csp.replace(
+            "img-src 'self' data: https:;",
+            "img-src 'self' data: " + " ".join(ARTWORK_IMAGE_ORIGINS) + ";",
+        )
+    response.headers.setdefault("Content-Security-Policy", csp)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "geolocation=(), microphone=(), camera=(), payment=(), usb=()",
+    )
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    if request.url.scheme == "https":
+        response.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=63072000; includeSubDomains; preload",
+        )
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
-        # Only movie-rendering HTML documents receive the provider image
-        # allowlist. Auth redirects, APIs, docs and login retain their contract.
-        image_sources = (
-            " ".join(ARTWORK_IMAGE_ORIGINS)
-            if restrict_artwork_images(request.url.path, response.headers.get("content-type", ""))
-            else "https:"
-        )
-        csp = (
-            "default-src 'self'; "
-            "base-uri 'self'; "
-            "form-action 'self'; "
-            "frame-ancestors 'none'; "
-            "object-src 'none'; "
-            f"img-src 'self' data: {image_sources}; "
-            "script-src 'self'; "
-            "script-src-attr 'none'; "
-            "style-src 'self'; "
-            "style-src-attr 'none'; "
-            "font-src 'self' data:; "
-            "frame-src https://www.youtube-nocookie.com; "
-            "connect-src 'self'"
-        )
-        response.headers.setdefault("Content-Security-Policy", csp)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault(
-            "Permissions-Policy",
-            "geolocation=(), microphone=(), camera=(), payment=(), usb=()",
-        )
-        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
-        if request.url.scheme == "https":
-            response.headers.setdefault(
-                "Strict-Transport-Security",
-                "max-age=63072000; includeSubDomains; preload",
+        apply_security_headers(request, response)
+        return response
+
+
+class ApiDocsAccessMiddleware(BaseHTTPMiddleware):
+    """Gate docs independently of API sessions, auth-disable and CORS."""
+
+    async def dispatch(self, request: Request, call_next):
+        if not is_api_docs_path(request):
+            return await call_next(request)
+        if settings.api_docs_policy != "public" and not is_direct_loopback(request):
+            request_id = str(uuid.uuid4())
+            response = _json_error(
+                status.HTTP_403_FORBIDDEN,
+                error_code="http_error",
+                message="API documentation requires direct loopback access.",
+                request_id=request_id,
             )
+            response.headers["X-Request-ID"] = request_id
+            apply_security_headers(request, response)
+        else:
+            response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
         return response
 
 
@@ -360,9 +390,6 @@ class AuthRequiredMiddleware(BaseHTTPMiddleware):
         "/health",
         "/livez",
         "/readyz",
-        "/docs",
-        "/redoc",
-        "/openapi.json",
     }
     _public_prefixes = ("/static",)
     _api_prefixes = ("/api", "/movies", "/people", "/fliclists")
@@ -462,7 +489,7 @@ class AuthRequiredMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         path = request.url.path
-        if self._is_public(path):
+        if self._is_public(path) or is_api_docs_path(request):
             return await call_next(request)
 
         if path in self._assistant_paths:
@@ -544,6 +571,9 @@ app = FastAPI(
     title=settings.app_name,
     lifespan=lifespan,
     responses=GLOBAL_SERVER_ERROR_RESPONSES,
+    docs_url=None,
+    redoc_url=None,
+    swagger_ui_oauth2_redirect_url=None,
 )
 _fastapi_openapi = app.openapi
 
@@ -618,6 +648,10 @@ if settings.cors_origins:
         max_age=600,
     )
 
+# This is intentionally outside CORS and AuthRequiredMiddleware: a remote
+# request cannot reach docs even with DISABLE_AUTH or permissive CORS configured.
+app.add_middleware(ApiDocsAccessMiddleware)
+
 app.include_router(health.router)
 app.include_router(movies.router, responses=MOVIE_API_ERROR_RESPONSES)
 app.include_router(people.router, responses=PEOPLE_API_ERROR_RESPONSES)
@@ -641,3 +675,42 @@ def root_redirect():
 STATIC_DIR = pathlib.Path(__file__).resolve().parents[1] / "static"
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+# Serve version-pinned local docs assets independently of the public /static
+# mount, so the same policy covers HTML, schema and every supporting asset.
+_DOCS_ASSETS = pathlib.Path(__file__).resolve().parent / "assets" / "api_docs"
+_DOCS_TEMPLATES = pathlib.Path(__file__).resolve().parents[1] / "templates"
+
+
+# Documentation never needs external images or frames, even in public mode.
+_DOCS_CSP = CONTENT_SECURITY_POLICY.replace(
+    "img-src 'self' data: https:;", "img-src 'self' data:;"
+).replace("frame-src https://www.youtube-nocookie.com;", "frame-src 'none';")
+
+
+@app.get("/docs", include_in_schema=False)
+def swagger_docs():
+    return FileResponse(
+        _DOCS_TEMPLATES / "api_docs_swagger.html",
+        media_type="text/html",
+        headers={"Content-Security-Policy": _DOCS_CSP},
+    )
+
+
+@app.get("/redoc", include_in_schema=False)
+def redoc_docs():
+    # ReDoc's styled-components build inserts style elements dynamically.
+    # This exception is limited to style elements on this HTML page; script,
+    # style attributes, network resources and all other app routes stay strict.
+    redoc_csp = _DOCS_CSP.replace(
+        "style-src 'self';", "style-src 'self'; style-src-elem 'self' 'unsafe-inline';"
+    )
+    return FileResponse(
+        _DOCS_TEMPLATES / "api_docs_redoc.html",
+        media_type="text/html",
+        headers={"Content-Security-Policy": redoc_csp},
+    )
+
+
+app.mount("/docs-assets", StaticFiles(directory=str(_DOCS_ASSETS)), name="docs-assets")
