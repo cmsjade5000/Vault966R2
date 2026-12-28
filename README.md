@@ -233,8 +233,12 @@ make codex.live
 - `make codex.full`: Python/JavaScript lint and tests, plus the same OpenAPI and
   generated-client drift check used by CI. Schema generation uses an in-memory
   SQLite configuration and fails when tracked generated files are out of date.
-- `make codex.live`: restarts and verifies the deployed macOS service; use only
-  when an authorized live-service change needs verification.
+- `make codex.live`: restarts and verifies the deployed macOS service, including
+  security headers on representative HTML/API responses; use only when an
+  authorized live-service change needs verification.
+- After an approved deployment, `scripts/vault_service.sh verify` can also
+  check a specific route or static asset without restarting the service.
+  See the [Codex runbook](docs/codex-runbook.md#live-service-contract) for examples.
 
 For the small JavaScript helpers under `static/js/`, install the locked Node
 dependencies and run the formatter as needed:

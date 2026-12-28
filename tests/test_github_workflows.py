@@ -76,9 +76,9 @@ def test_local_full_runs_ci_openapi_check_but_quick_and_live_do_not(tmp_path: Pa
     subprocess.run(["bash", str(script), "live"], env=env, check=True)
     assert calls.read_text(encoding="utf-8").splitlines() == [
         "service restart",
-        "service verify /health 200 application/json",
+        "service verify /health 200 application/json --security-headers",
         "service verify /readyz 200 application/json",
-        "service verify /login 200 text/html",
+        "service verify /login 200 text/html --security-headers",
     ]
 
 
