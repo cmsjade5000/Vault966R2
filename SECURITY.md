@@ -4,11 +4,33 @@ Vault 966 is a self-hosted application that may run near private media metadata,
 local credentials, and personal usage logs. Treat private runtime data as out of
 scope for source control and public discussion.
 
-First-run setup is intentionally public only until the owner profile exists. Open
-`/setup` in the Vault browser UI and submit the form from that page: setup POSTs
-require a matching browser `Origin` and are rejected when the origin is missing or
-does not match the Vault host. After the first successful setup, the route cannot
-replace the owner credentials.
+First-run setup does not require an existing login session, but it is restricted to
+the local machine. Connect directly over loopback (`127.0.0.1`, `localhost`, or
+`::1`); remote clients, non-loopback hostnames, and requests carrying forwarding
+headers are rejected. Both the claim and owner setup POSTs require the browser's
+matching `Origin`; a missing or different origin is rejected.
+
+The owner must personally authorize initial setup from an interactive local
+Terminal. After the intended private SQLite database has been initialized and any
+required migration or archival has been separately approved, use the project's
+Python environment and replace the placeholder with your intended database path:
+
+```sh
+python scripts/vault_setup_claim.py --database "/path/to/private-database.sqlite"
+```
+
+The command requires an existing regular database file (not a symlink), owned by
+the current user with no group or other access. It
+prompts for the owner name and a new 20–128 character one-time code, which is
+entered privately, not passed as a command-line argument. Do not reuse the Vault
+password for the code.
+
+On the same machine, open `http://127.0.0.1:8000/setup/claim` (or the configured
+local port), enter the code, and complete the owner-password form in the same
+browser. The claim expires after ten minutes and binds once to that browser. The
+owner creation consumes it atomically. After the first successful setup, a grant
+cannot be issued or used to replace the owner credentials. Never share a claim
+code, owner password, or private database path in public reports.
 
 ## Supported Versions
 
