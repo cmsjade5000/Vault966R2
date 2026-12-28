@@ -55,6 +55,7 @@ case "$MODE" in
     "$PYTHON" -m black --check .
     "$PYTHON" -m ruff check .
     run_npm_if_present lint
+    DATABASE_URL=sqlite:// make openapi.check PYTHON="$PYTHON"
     "$PYTHON" -m pytest "$@"
     run_npm_if_present test:js
     ;;

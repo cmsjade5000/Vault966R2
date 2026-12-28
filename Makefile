@@ -54,7 +54,7 @@ codex.status: ## Show git state, repo skill links, and live service status
 codex.check: ## Run the default Codex verification suite
 	scripts/codex_check.sh quick
 
-codex.full: ## Run full lint and test checks for Codex completion
+codex.full: ## Run full lint, OpenAPI/client drift, and test checks for Codex completion
 	scripts/codex_check.sh full
 
 codex.live: ## Restart and verify the deployed macOS service

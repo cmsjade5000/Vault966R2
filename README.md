@@ -229,6 +229,13 @@ make codex.full
 make codex.live
 ```
 
+- `make codex.check`: quick Python/JavaScript tests and JavaScript lint.
+- `make codex.full`: Python/JavaScript lint and tests, plus the same OpenAPI and
+  generated-client drift check used by CI. Schema generation uses an in-memory
+  SQLite configuration and fails when tracked generated files are out of date.
+- `make codex.live`: restarts and verifies the deployed macOS service; use only
+  when an authorized live-service change needs verification.
+
 For the small JavaScript helpers under `static/js/`, install the locked Node
 dependencies and run the formatter as needed:
 
