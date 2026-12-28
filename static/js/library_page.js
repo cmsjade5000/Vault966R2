@@ -383,6 +383,12 @@
           headers: { Accept: "text/html" },
           signal: activeLibraryRequest.signal,
         });
+        if (
+          response.status === 429 &&
+          new URL(url).searchParams.get("semantic") === "1"
+        ) {
+          throw new Error("Smart search rate limit");
+        }
         if (!response.ok) throw new Error("Library results request failed");
 
         const html = await response.text();
@@ -404,9 +410,12 @@
         if (error.name === "AbortError") return;
         shell.classList.remove("is-loading");
         shell.removeAttribute("aria-busy");
-        setLibraryStatus("Could not update results. Try again.", {
-          error: true,
-        });
+        setLibraryStatus(
+          error.message === "Smart search rate limit"
+            ? "Smart search is temporarily limited. Try again later or switch it off to use keyword search."
+            : "Could not update results. Try again.",
+          { error: true },
+        );
       }
     };
 
@@ -717,8 +726,11 @@
           runtimeInput.value && !getMatchingRuntimeButton(),
         );
         const orderSelect = document.getElementById("order-by");
-        if (orderSelect && filters.order_by)
-          orderSelect.value = filters.order_by;
+        const keywordOrder = document.getElementById("keyword-order");
+        if (filters.order_by) {
+          if (keywordOrder) keywordOrder.value = filters.order_by;
+          else if (orderSelect) orderSelect.value = filters.order_by;
+        }
         syncFilterUi();
         loadLibraryUrl(buildFormSubmitUrl(form, window.location.href), {
           message: `Loading ${pendingPresetName || "preset"}…`,

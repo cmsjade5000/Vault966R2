@@ -317,11 +317,12 @@ test("clear all removes filters while preserving view and sort", () => {
   const { buildClearAllFiltersUrl } = support;
   const result = new URL(
     buildClearAllFiltersUrl(
-      "http://127.0.0.1:8000/ui/movies?q=alien&preset=hidden-gems&genres=Drama&year_min=1990&runtime_max=120&view=list&order_by=title&page=4",
+      "http://127.0.0.1:8000/ui/movies?q=alien&semantic=1&preset=hidden-gems&genres=Drama&year_min=1990&runtime_max=120&view=list&order_by=title&page=4",
     ),
   );
 
   assert.equal(result.searchParams.has("q"), false);
+  assert.equal(result.searchParams.has("semantic"), false);
   assert.equal(result.searchParams.has("preset"), false);
   assert.equal(result.searchParams.has("genres"), false);
   assert.equal(result.searchParams.has("year_min"), false);
@@ -532,4 +533,31 @@ test("shows custom controls only when selected or holding a non-preset value", (
     shouldShowCustomControl({ value: "120", hasPresetMatch: true }),
     false,
   );
+});
+
+test("form URL carries Smart opt-in only while checkbox is submitted", () => {
+  const { support } = loadSupport();
+  const href = "http://127.0.0.1:8000/ui/movies?q=old&semantic=1&page=2";
+  const entries = [
+    ["q", "a quiet mystery"],
+    ["genres", "Drama"],
+    ["owned_4k", "1"],
+    ["page", "1"],
+    ["_filters", "1"],
+  ];
+  const form = (values) => ({
+    getAttribute: () => "/ui/movies",
+    entries: values,
+  });
+  const smart = new URL(
+    support.buildFormSubmitUrl(form([...entries, ["semantic", "1"]]), href),
+  );
+  assert.equal(smart.searchParams.get("semantic"), "1");
+  assert.equal(smart.searchParams.get("q"), "a quiet mystery");
+  assert.equal(smart.searchParams.get("genres"), "Drama");
+  assert.equal(smart.searchParams.get("page"), "1");
+
+  const keyword = new URL(support.buildFormSubmitUrl(form(entries), href));
+  assert.equal(keyword.searchParams.has("semantic"), false);
+  assert.equal(keyword.searchParams.get("owned_4k"), "1");
 });

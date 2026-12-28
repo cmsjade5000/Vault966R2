@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Iterable, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -329,8 +330,21 @@ def movies_grid(
         )
         resolved_preset = None
 
-    semantic_value = resolve(semantic, "semantic")
-    semantic_active = str(semantic_value).lower() in {"1", "true", "yes", "on"}
+    # Smart search can send query text to the configured embedding provider.
+    # Require an explicit URL/form selection; do not re-enable it from a cookie.
+    semantic_in_url = str(semantic).lower() in {"1", "true", "yes", "on"}
+    if semantic_in_url and any(
+        marker in request.headers.get(header, "").lower()
+        for header in ("purpose", "sec-purpose", "x-moz")
+        for marker in ("prefetch", "prerender")
+    ):
+        # Speculative navigation is not a search submission; the real navigation
+        # must make a fresh request rather than reuse a prefetched fallback.
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+    # A cross-site link is not consent to send its query to a provider.
+    semantic_unconfirmed = semantic_in_url and request.headers.get("sec-fetch-site") == "cross-site"
+    semantic_requested = semantic_in_url and not semantic_unconfirmed
+    semantic_available = semantic_search_enabled(db)
     current_page = page
     if "page" not in query_params and not using_filter_query:
         cookie_page = cookie_data.get("page")
@@ -342,38 +356,12 @@ def movies_grid(
     if current_page < 1:
         current_page = 1
 
-    semantic_filters = MovieFilterParams(
-        q=None,
-        year_min=params.year_min,
-        year_max=params.year_max,
-        runtime_min=params.runtime_min,
-        runtime_max=params.runtime_max,
-        genres=params.genres,
-        moods=params.moods,
-        order_by="title_asc",
-        collection=params.collection,
-        story_group=params.story_group,
-        actor_id=params.actor_id,
-        director_id=params.director_id,
-        owned_4k=params.owned_4k,
-        imdb_min=params.imdb_min,
-        rt_min=params.rt_min,
-    )
-    manual_filters = MovieFilterParams(
-        actor_id=params.actor_id,
-        director_id=params.director_id,
-        collection=params.collection,
-        story_group=params.story_group,
-        owned_4k=params.owned_4k,
-        imdb_min=params.imdb_min,
-        rt_min=params.rt_min,
-    )
     semantic_results_used = False
-    semantic_intent = None
-    if semantic_active and params.q:
-        semantic_filters = apply_semantic_query_overrides(params.q, semantic_filters)
-        semantic_intent = parse_semantic_intent(params.q, semantic_filters)
-        semantic_filters = semantic_intent.params
+    semantic_notice = (
+        "Smart search needs confirmation from this page. Showing keyword results."
+        if semantic_unconfirmed and params.q
+        else None
+    )
 
     base_query = db.query(Movie)
     library_total = base_query.with_entities(func.count(Movie.id)).scalar() or 0
@@ -398,66 +386,61 @@ def movies_grid(
     flic_rank_offset = 0
     flic_filters_payload: Optional[dict[str, object]] = None
 
-    if total == 0:
-        total_pages = 0
-        current_page = 1
-        offset = 0
-        movies: list[Movie] = []
-    else:
-        total_pages = (total + page_size - 1) // page_size
-        current_page = min(max(current_page, 1), total_pages)
-        offset = (current_page - 1) * page_size
-        if semantic_active and params.q and semantic_search_enabled(db):
-            require_provider_work_budget(request, scope="semantic_search")
+    # Smart search ranks the structurally filtered pool, not the keyword hits.
+    # A description with no literal match can still return relevant movies.
+    if semantic_requested and params.q:
+        if not semantic_available:
+            semantic_notice = "Smart search is unavailable. Showing keyword results."
+        else:
+            semantic_filters = apply_semantic_query_overrides(
+                params.q, replace(params, q=None, order_by="title_asc")
+            )
+            semantic_intent = parse_semantic_intent(params.q, semantic_filters)
 
             def apply_semantic_filters(queryset):
                 return _apply_library_preset(
-                    apply_filters(
-                        apply_filters(queryset, manual_filters, library_audience_moods=True),
-                        semantic_filters,
-                        library_audience_moods=True,
-                    ),
+                    apply_filters(queryset, semantic_intent.params, library_audience_moods=True),
                     resolved_preset,
                 )
 
-            limit = settings.semantic_search_top_k
-            if semantic_query_forces_animation(params.q):
-                limit = min(max(limit * 5, 500), 2000)
-            try:
-                rows, total = semantic_search_movies(
-                    db,
-                    query=params.q,
-                    filtered_query=apply_semantic_filters,
-                    limit=limit,
-                    page=current_page,
-                    page_size=page_size,
-                    intent=semantic_intent,
-                )
-            except (SemanticSearchUnavailable, SemanticSearchError):
-                rows = []
-
-            if rows:
-                semantic_results_used = True
-                movies = [row[0] for row in rows]
+            # Avoid provider work when structural filters already match nothing.
+            if apply_semantic_filters(base_query).with_entities(Movie.id).first() is None:
+                semantic_notice = "No Smart matches within these filters. Showing keyword results."
             else:
-                semantic_active = False
-                total = filtered_query.with_entities(func.count(Movie.id)).scalar() or 0
-                total_pages = (total + page_size - 1) // page_size
-                current_page = min(max(current_page, 1), total_pages)
-                offset = (current_page - 1) * page_size
-                effective_order = (
-                    "id_desc" if resolved_preset == "recently-added" else params.order_by
-                )
-                clause = ordering_clause(effective_order)
-                movies = (
-                    filtered_query.options(selectinload(Movie.genres), selectinload(Movie.moods))
-                    .order_by(*clause)
-                    .offset(offset)
-                    .limit(page_size)
-                    .all()
-                )
-                attach_poster_themes(movies)
-                attach_genre_display(movies)
+                require_provider_work_budget(request, scope="semantic_search")
+                limit = settings.semantic_search_top_k
+                if semantic_query_forces_animation(params.q):
+                    limit = min(max(limit * 5, 500), 2000)
+                try:
+                    rows, semantic_total = semantic_search_movies(
+                        db,
+                        query=params.q,
+                        filtered_query=apply_semantic_filters,
+                        limit=limit,
+                        page=current_page,
+                        page_size=page_size,
+                        intent=semantic_intent,
+                        clamp_page=True,
+                    )
+                except (SemanticSearchUnavailable, SemanticSearchError):
+                    semantic_notice = "Smart search could not complete. Showing keyword results."
+                else:
+                    if rows:
+                        semantic_results_used = True
+                        total = semantic_total
+                        movies = [row[0] for row in rows]
+                    else:
+                        semantic_notice = (
+                            "No Smart matches within these filters. Showing keyword results."
+                        )
+
+    total_pages = (total + page_size - 1) // page_size
+    current_page = min(max(current_page, 1), max(total_pages, 1))
+    offset = (current_page - 1) * page_size
+
+    if not semantic_results_used:
+        if total == 0:
+            movies = []
         elif params.order_by == "flic":
             flic_filters, used_defaults = _build_flic_filters(params)
             flic_filters_default = used_defaults
@@ -478,8 +461,6 @@ def movies_grid(
             for movie in movies:
                 if movie.id is not None:
                     setattr(movie, "flic_score", score_by_id.get(movie.id, float("-inf")))
-            attach_poster_themes(movies)
-            attach_genre_display(movies)
             flic_rank_offset = offset
             flic_filters_summary = _summarize_flic_filters(
                 flic_filters, used_defaults=used_defaults
@@ -494,8 +475,9 @@ def movies_grid(
                 .limit(page_size)
                 .all()
             )
-            attach_poster_themes(movies)
-            attach_genre_display(movies)
+
+    attach_poster_themes(movies)
+    attach_genre_display(movies)
 
     if movies:
         movie_ids = {movie.id for movie in movies if movie.id is not None}
@@ -571,17 +553,21 @@ def movies_grid(
         "flic_filters_summary": flic_filters_summary,
         "flic_filters_default": flic_filters_default,
         "flic_rank_offset": flic_rank_offset,
-        "semantic_active": semantic_active,
-        "semantic_enabled": semantic_search_enabled(db),
-        "show_ai_search": False,
+        "semantic_requested": semantic_requested and semantic_available,
+        "semantic_available": semantic_available,
+        "semantic_results_used": semantic_results_used,
+        "semantic_notice": semantic_notice,
         "profiles": profiles,
         "active_profile_id": active_profile_id,
     }
 
     response = TEMPLATES.TemplateResponse(request, "movies_grid.html", context)
+    if semantic_in_url:
+        response.headers["Cache-Control"] = "private, no-store"
     ensure_profile_cookie(request, response, db)
     cookie_payload = params.to_cookie_payload(page=current_page)
-    cookie_payload["semantic"] = 1 if semantic_active else 0
+    # Keep normal query/filter restoration, but never restore Smart implicitly.
+    cookie_payload["semantic"] = 0
     cookie_payload["view"] = resolved_view
     cookie_payload["preset"] = resolved_preset or ""
     response.set_cookie(

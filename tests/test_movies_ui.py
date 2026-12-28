@@ -1,15 +1,19 @@
 import re
+
+import pytest
 from html import unescape
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
 
 from api.models.flic_preset import FlicPreset
-from api.models.movie import Movie
+from api.models.movie import Genre, Mood, Movie
 from api.models.movie_flag import MovieFlag
 from api.models.movie_review import MovieReviewCheck
 from api.models.person import Person, Role, RoleType
+from api.routers.ui import grid as grid_router
 from api.services import movies_curated
+from api.services.semantic_search import SemanticSearchError, SemanticSearchUnavailable
 from api.services.movie_review import (
     apply_all_title_year_corrections,
     detect_review_issues,
@@ -557,8 +561,11 @@ def test_filtered_empty_library_state_still_offers_clear_all(client: TestClient)
 
     assert page.status_code == 200
     assert "Nothing matched these filters." in page.text
-    assert 'href="/ui/movies">Clear all</a>' in page.text
+    assert 'href="/ui/movies?_filters=1">Clear all</a>' in page.text
     assert 'href="/ui/first-import"' not in page.text
+    cleared = client.get("/ui/movies?_filters=1")
+    assert "Nothing matched these filters." not in cleared.text
+    assert 'data-clear-filter="q"' not in cleared.text
 
 
 def test_first_import_page_reuses_source_sync_upload_flow(client: TestClient) -> None:
@@ -1036,3 +1043,312 @@ def test_missing_details_page_renders(client: TestClient) -> None:
     assert "Missing artwork" in html
     assert 'href="/ui/movies/health"' in html
     assert html.count('aria-current="page"') >= 1
+
+
+def _smart_checkbox(html):
+    return re.search(r'<input id="smart-search"[^>]+>', html)
+
+
+def test_library_smart_search_unavailable_is_keyword_only(client, monkeypatch):
+    monkeypatch.setattr(grid_router, "semantic_search_enabled", lambda db: False)
+    monkeypatch.setattr(
+        grid_router,
+        "semantic_search_movies",
+        lambda *args, **kwargs: pytest.fail("provider called"),
+    )
+    ordinary = client.get("/ui/movies", params={"q": "Matrix"})
+    assert ordinary.status_code == 200
+    assert "The Matrix" in ordinary.text
+    assert _smart_checkbox(ordinary.text) is None
+    assert "data-search-mode-status" not in ordinary.text
+
+    explicit = client.get("/ui/movies", params={"q": "Matrix", "semantic": "1"})
+    assert explicit.status_code == 200
+    assert "The Matrix" in explicit.text
+    assert _smart_checkbox(explicit.text) is None
+    assert "Smart search is unavailable. Showing keyword results." in explicit.text
+    # An unsupported mode is not propagated through view-switch or detail links.
+    assert "semantic=1" not in explicit.text
+
+    empty = client.get("/ui/movies", params={"q": "fictional no match", "semantic": "1"})
+    assert empty.status_code == 200
+    assert "Showing keyword results." in empty.text
+    assert "Nothing matched these filters." in empty.text
+
+
+def test_library_smart_opt_in_does_not_restore_from_cookie_or_prefetch(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(grid_router, "semantic_search_enabled", lambda db: True)
+
+    def fake_search(db, **kwargs):
+        calls.append(kwargs["query"])
+        movie = db.query(Movie).filter(Movie.title == "The Matrix").one()
+        return [(movie, 0.1)], 1
+
+    monkeypatch.setattr(grid_router, "semantic_search_movies", fake_search)
+    # Even an old cookie carrying semantic=1 does not authorize new provider work.
+    client.cookies.set(
+        FILTER_COOKIE_NAME,
+        dump_filter_cookie({"q": "Matrix", "semantic": 1}),
+        domain="testserver",
+        path=FILTER_COOKIE_PATH,
+    )
+    initial = client.get("/ui/movies")
+    assert _smart_checkbox(initial.text) is not None
+    assert "checked" not in _smart_checkbox(initial.text).group()
+    assert "Submitted search text goes to the configured embedding provider" in initial.text
+    assert "The Matrix" in initial.text
+    assert calls == []
+
+    no_query = client.get("/ui/movies", params={"semantic": "1"})
+    assert "checked" in _smart_checkbox(no_query.text).group()
+    assert calls == []
+    for header, value in (
+        ("Purpose", "prefetch"),
+        ("Sec-Purpose", "prefetch;prerender"),
+        ("X-Moz", "prefetch"),
+    ):
+        prefetch = client.get("/ui/movies?q=Matrix&semantic=1", headers={header: value})
+        assert prefetch.status_code == 204
+        assert prefetch.headers["Cache-Control"] == "no-store"
+        assert calls == []
+
+    cross_site = client.get(
+        "/ui/movies?q=Matrix&semantic=1", headers={"Sec-Fetch-Site": "cross-site"}
+    )
+    assert cross_site.status_code == 200
+    assert (
+        "Smart search needs confirmation from this page. Showing keyword results."
+        in cross_site.text
+    )
+    assert "checked" not in _smart_checkbox(cross_site.text).group()
+    assert "semantic=1" not in cross_site.text
+    assert calls == []
+
+    selected = client.get("/ui/movies?q=Matrix&semantic=1")
+    assert selected.status_code == 200
+    assert "checked" in _smart_checkbox(selected.text).group()
+    assert "Smart matches ranked by relevance." in selected.text
+    assert selected.headers["Cache-Control"] == "private, no-store"
+    assert calls == ["Matrix"]
+
+    returned = client.get("/ui/movies")
+    assert "checked" not in _smart_checkbox(returned.text).group()
+    assert "The Matrix" in returned.text
+    assert "data-search-mode-status" not in returned.text
+    assert calls == ["Matrix"]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [SemanticSearchError("synthetic failure"), SemanticSearchUnavailable("offline"), None],
+)
+def test_library_smart_search_falls_back_with_accurate_mode_and_count(client, monkeypatch, failure):
+    monkeypatch.setattr(grid_router, "semantic_search_enabled", lambda db: True)
+
+    def no_smart_rows(*args, **kwargs):
+        if failure is not None:
+            raise failure
+        return [], 0
+
+    monkeypatch.setattr(grid_router, "semantic_search_movies", no_smart_rows)
+    result = client.get(
+        "/ui/movies",
+        params={"q": "Movie", "semantic": "1", "page": "99", "order_by": "flic"},
+    )
+    assert result.status_code == 200
+    assert "checked" in _smart_checkbox(result.text).group()
+    assert "Showing keyword results." in result.text
+    assert "synthetic failure" not in result.text
+    assert "Smart matches ranked by relevance." not in result.text
+    assert "<strong>30</strong> movies" in result.text
+    assert result.text.count("data-movie-card") == 30
+    assert 'id="order-by" name="order_by"' in result.text
+    assert 'id="keyword-order"' not in result.text
+
+    zero = client.get("/ui/movies?q=fictional+no+match&semantic=1&page=99")
+    assert zero.status_code == 200
+    assert "<strong>0</strong> movies" in zero.text
+    assert "Nothing matched these filters." in zero.text
+    assert "Showing keyword results." in zero.text
+
+
+def test_library_smart_empty_filter_pool_does_not_call_provider(client, monkeypatch):
+    monkeypatch.setattr(grid_router, "semantic_search_enabled", lambda db: True)
+    monkeypatch.setattr(
+        grid_router,
+        "semantic_search_movies",
+        lambda *args, **kwargs: pytest.fail("provider called"),
+    )
+    result = client.get("/ui/movies?q=Matrix&semantic=1&genres=Nonexistent")
+    assert result.status_code == 200
+    assert "No Smart matches within these filters. Showing keyword results." in result.text
+    assert "Nothing matched these filters." in result.text
+
+
+def test_library_smart_ranks_zero_keyword_matches_and_preserves_filters_and_pages(
+    client, db_session, monkeypatch
+):
+    genre = Genre(name="Synthetic genre")
+    other_genre = Genre(name="Other genre")
+    mood = Mood(name="Gritty")
+    other_mood = Mood(name="Reflective")
+    actor = Person(name="Synthetic actor")
+    director = Person(name="Synthetic director")
+    wrong_person = Person(name="Other person")
+    db_session.add_all([genre, other_genre, mood, other_mood, actor, director, wrong_person])
+    db_session.flush()
+
+    def add_movie(index, *, overrides=None, selected_actor=actor, selected_director=director):
+        values = {
+            "title": f"Synthetic film {index:03d}",
+            "year": 2007,
+            "runtime": 90,
+            "owned_4k": True,
+            "imdb_rating": 8.0,
+            "rt_score": 90,
+            "collection": "Synthetic collection",
+            "genres": [genre],
+            "moods": [mood],
+        }
+        values.update(overrides or {})
+        movie = Movie(**values)
+        db_session.add(movie)
+        db_session.flush()
+        db_session.add_all(
+            [
+                Role(movie_id=movie.id, person_id=selected_actor.id, role_type=RoleType.ACTOR),
+                Role(
+                    movie_id=movie.id, person_id=selected_director.id, role_type=RoleType.DIRECTOR
+                ),
+            ]
+        )
+        return movie.id
+
+    allowed_ids = [add_movie(index) for index in range(73)]
+    for index, changes in enumerate(
+        (
+            {"owned_4k": False},
+            {"year": 1999},
+            {"runtime": 160},
+            {"runtime": 110},  # within the manual runtime but outside Under 100 preset
+            {"imdb_rating": 5.0},
+            {"rt_score": 45},
+            {"collection": "Other collection"},
+            {"genres": [other_genre]},
+            {"moods": [other_mood]},
+        ),
+        100,
+    ):
+        add_movie(index, overrides=changes)
+    add_movie(110, selected_actor=wrong_person)
+    add_movie(111, selected_director=wrong_person)
+    db_session.commit()
+    calls = []
+    monkeypatch.setattr(grid_router, "semantic_search_enabled", lambda db: True)
+
+    def rank_fixture(db, *, query, filtered_query, limit, page, page_size, clamp_page, **kwargs):
+        # Real SQLAlchemy filters are exercised; only embedding/ranking is stubbed.
+        calls.append((query, page, page_size, clamp_page))
+        ranked = filtered_query(db.query(Movie)).order_by(Movie.id.desc()).limit(limit).all()
+        assert {movie.id for movie in ranked} == set(allowed_ids)
+        if clamp_page:
+            page = min(page, max(1, (len(ranked) + page_size - 1) // page_size))
+        offset = (page - 1) * page_size
+        return [(movie, 0.1) for movie in ranked[offset : offset + page_size]], len(ranked)
+
+    monkeypatch.setattr(grid_router, "semantic_search_movies", rank_fixture)
+    params = {
+        "q": "stories of lost friends",
+        "owned_4k": "1",
+        "genres": genre.name,
+        "moods": mood.name,
+        "year_min": "2000",
+        "year_max": "2010",
+        "runtime_max": "150",
+        "collection": "Synthetic collection",
+        "actor_id": actor.id,
+        "director_id": director.id,
+        "imdb_min": "7.5",
+        "rt_min": "85",
+        "preset": "under-100",
+        "order_by": "title_asc",
+    }
+
+    keyword = client.get("/ui/movies", params=params)
+    assert "<strong>0</strong> movies" in keyword.text
+    assert calls == []
+
+    smart_params = {**params, "semantic": "1"}
+    expected_order = list(reversed(allowed_ids))
+    first = client.get("/ui/movies", params=smart_params)
+    assert first.status_code == 200
+    assert "<strong>73</strong> movies" in first.text
+    assert "Page 1 of 3" in first.text
+    assert "Smart matches ranked by relevance." in first.text
+    assert "checked" in _smart_checkbox(first.text).group()
+    assert 'id="keyword-order" value="title_asc"' in first.text
+    assert 'id="order-by"' not in first.text
+    assert "library-toolbar--smart" in first.text
+    assert re.search(r'id="pick-button"[^>]+disabled', first.text)
+    assert (
+        list(map(int, re.findall(r'data-movie-card\s+data-movie-id="(\d+)"', first.text)))
+        == expected_order[:36]
+    )
+    next_href = re.search(
+        r'href="([^"]+)"\s+aria-disabled="false"\s+data-disabled="false"\s+data-goto-page="2"',
+        first.text,
+    )
+    assert next_href is not None
+    next_url = unescape(next_href.group(1))
+    next_query = parse_qs(urlsplit(next_url).query)
+    assert next_query["semantic"] == ["1"]
+    assert next_query["owned_4k"] == ["1"]
+    assert next_query["q"] == [params["q"]]
+    assert next_query["collection"] == [params["collection"]]
+    assert next_query["actor_id"] == [str(actor.id)]
+
+    second = client.get(next_url)
+    assert second.status_code == 200
+    assert "Page 2 of 3" in second.text
+    assert (
+        list(map(int, re.findall(r'data-movie-card\s+data-movie-id="(\d+)"', second.text)))
+        == expected_order[36:72]
+    )
+
+    last = client.get("/ui/movies", params={**smart_params, "page": "99", "view": "list"})
+    assert last.status_code == 200
+    assert "Page 3 of 3" in last.text
+    assert last.text.count("data-movie-row") == 1
+    assert f'data-movie-id="{expected_order[-1]}"' in last.text
+    assert 'aria-sort="none"' in last.text
+    assert "data-table-sort" not in last.text
+    assert len(calls) == 3
+    assert all(call[2:] == (36, True) for call in calls)
+    assert calls[2][1] == 99
+
+    # Navigating a detail's exact metadata pills is a new keyword browse, not
+    # another Smart request. Only Back to Library restores the Smart URL.
+    detail = client.get(
+        f"/ui/movies/{allowed_ids[0]}",
+        params={"return_to": first.request.url.path + "?" + first.request.url.query.decode()},
+    )
+    assert detail.status_code == 200
+    pills = [
+        unescape(href)
+        for href in re.findall(
+            r'<a[^>]*class="[^"]*detail-pill--browse[^"]*"[^>]*href="(/ui/movies\?[^"]+)"',
+            detail.text,
+        )
+        if any(key in href for key in ("actor_id=", "collection="))
+    ]
+    assert pills
+    actor_pill = next(href for href in pills if "actor_id=" in href)
+    collection_pill = next(href for href in pills if "collection=" in href)
+    for href in (actor_pill, collection_pill):
+        assert "semantic=" not in href
+        browsed = client.get(href)
+        assert browsed.status_code == 200
+        assert "checked" not in _smart_checkbox(browsed.text).group()
+        assert "Smart matches ranked by relevance." not in browsed.text
+    assert len(calls) == 3

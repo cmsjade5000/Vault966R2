@@ -247,7 +247,13 @@ def test_semantic_candidate_query_filters_before_top_k(db_session) -> None:
     assert "movies.id IN" not in sql
 
 
-def test_filtered_result_outside_global_top_k_is_not_discarded(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("limit", "page", "clamp_page", "expected", "expected_total"),
+    [(2, 1, False, [3, 4], 2), (3, 99, True, [5], 3), (3, 99, False, [], 3)],
+)
+def test_filtered_result_outside_global_top_k_is_not_discarded(
+    monkeypatch, limit, page, clamp_page, expected, expected_total
+) -> None:
     movies = [
         SimpleNamespace(id=1, year=1990, genres=[], moods=[]),
         SimpleNamespace(id=2, year=1991, genres=[], moods=[]),
@@ -307,11 +313,12 @@ def test_filtered_result_outside_global_top_k_is_not_discarded(monkeypatch) -> N
         FakeSession(),
         query="filtered query",
         filtered_query=apply_structural_filter,
-        limit=2,
-        page=1,
+        limit=limit,
+        page=page,
         page_size=2,
+        clamp_page=clamp_page,
     )
 
-    assert [movie.id for movie, _ in rows] == [3, 4]
-    assert total == 2
+    assert [movie.id for movie, _ in rows] == expected
+    assert total == expected_total
     assert events == ["query", "join", "filter", "order_by", "limit", "options", "all"]

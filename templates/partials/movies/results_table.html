@@ -6,8 +6,11 @@
     <table class="data-table" id="results-table-table">
       <thead>
         <tr>
-          {% set title_sort = 'ascending' if order_by == 'title_asc' else 'descending' if order_by == 'title_desc' else 'none' %}
+          {% set title_sort = 'none' if semantic_results_used else ('ascending' if order_by == 'title_asc' else 'descending' if order_by == 'title_desc' else 'none') %}
           <th scope="col" aria-sort="{{ title_sort }}">
+            {% if semantic_results_used %}
+            Title
+            {% else %}
             <button
               type="button"
               class="table-sort-button"
@@ -17,6 +20,7 @@
             >
               Title
             </button>
+            {% endif %}
           </th>
           <th scope="col" class="data-table__col-details">Details</th>
           <th scope="col" class="data-table__col-status" hidden>Status</th>
@@ -67,7 +71,7 @@
                 <a class="library-list-movie__title" href="/ui/movies/{{ movie.id }}?return_to={{ library_return_to | urlencode }}" data-movie-detail-link data-event-context="library_list">{{ movie.title | display_title }}</a>
                 <div class="library-list-movie__badges">
                   {% if movie.flagged %}<span class="table-tag table-tag--review">Needs review</span>{% endif %}
-                  {% if order_by == 'flic' %}
+                  {% if order_by == 'flic' and not semantic_results_used %}
                   {% set table_rank = flic_rank_offset + loop.index %}
                   <span class="table-tag table-tag--flic">
                     #{{ table_rank }} · Flic {{ "%.0f"|format(movie.flic_score) if movie.flic_score is defined else "—" }}

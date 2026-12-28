@@ -479,6 +479,7 @@ def semantic_search_movies(
     page: int,
     page_size: int,
     intent: SemanticIntent | None = None,
+    clamp_page: bool = False,
 ) -> Tuple[List[Tuple[Movie, float]], int]:
     if not semantic_search_enabled(db):
         raise SemanticSearchUnavailable("Semantic search is not enabled")
@@ -519,6 +520,10 @@ def semantic_search_movies(
         scored_rows.append((movie, distance, score))
 
     scored_rows.sort(key=lambda row: (-row[2], float(row[1]), row[0].id))
+    # The Library UI can clamp a stale page against the actual ranked pool in
+    # this single provider request. API callers retain their existing paging.
+    if clamp_page:
+        page = min(max(page, 1), (total + page_size - 1) // page_size)
     page_offset = (page - 1) * page_size
     paged = scored_rows[page_offset : page_offset + page_size]
     return [(row[0], row[1]) for row in paged], total
