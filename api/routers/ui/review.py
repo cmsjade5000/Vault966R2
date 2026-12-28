@@ -781,10 +781,16 @@ def apply_flagged_movie_match(
         "genres": candidate.get("genres"),
         "resolve_flag": True,
     }
-    update_payload = MovieUpdate(
-        **{key: value for key, value in update_values.items() if value not in (None, "", [])}
-    )
-    apply_movie_update(db, movie, update_payload)
+    try:
+        update_payload = MovieUpdate(
+            **{key: value for key, value in update_values.items() if value not in (None, "", [])}
+        )
+        apply_movie_update(db, movie, update_payload)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Provider metadata is invalid; review the match before applying it.",
+        ) from None
     _record_manual_match_provenance(db, movie=movie, candidate=candidate)
     db.flush()
     after_values = _repair_snapshot(movie)

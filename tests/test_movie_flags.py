@@ -189,6 +189,7 @@ def test_update_movie_uses_terminal_title_year_as_authority(
         ({"tomato_audience": -3}, "Audience score must be between 0 and 100"),
         ({"rt_score": 101}, "Rotten Tomatoes score must be between 0 and 100"),
         ({"tmdb_id": -1}, "TMDB id cannot be negative"),
+        ({"tmdb_id": 0}, "TMDB id must be positive"),
     ],
 )
 def test_update_movie_rejects_invalid_values(
