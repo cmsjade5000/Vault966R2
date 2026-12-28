@@ -66,7 +66,7 @@ def test_readiness_returns_503_when_database_check_fails(client, monkeypatch):
 
 
 def test_probe_openapi_contracts_are_typed(client):
-    paths = client.get("/openapi.json").json()["paths"]
+    paths = client.app.openapi()["paths"]
 
     assert paths["/livez"]["get"]["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/LivenessResponse"
@@ -77,18 +77,6 @@ def test_probe_openapi_contracts_are_typed(client):
     assert paths["/readyz"]["get"]["responses"]["503"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/ErrorResponse"
     }
-
-
-def test_api_docs_are_intentionally_public_with_auth_enabled(client, monkeypatch):
-    monkeypatch.setattr(settings, "disable_auth", False)
-
-    for path in ("/docs", "/redoc", "/openapi.json"):
-        response = client.get(path, follow_redirects=False)
-
-        assert response.status_code == 200
-
-    openapi = client.get("/openapi.json").json()
-    assert openapi["info"]["title"] == settings.app_name
 
 
 def test_security_headers_allow_only_youtube_nocookie_frames(client):

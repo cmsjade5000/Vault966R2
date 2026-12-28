@@ -1,5 +1,5 @@
 import json
-from typing import List, Optional
+from typing import List, Literal, Optional
 from urllib.parse import urlparse
 
 from pydantic import Field, field_validator
@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     login_session_ttl_hours: int = Field(default=168, validation_alias="LOGIN_SESSION_TTL_HOURS")
     ask_flic_enabled: bool = Field(default=False, validation_alias="VAULT_ASK_FLIC_ENABLED")
     disable_auth: bool = Field(default=False, validation_alias="DISABLE_AUTH")
+    api_docs_policy: Literal["local", "public"] = Field(
+        default="local", validation_alias="VAULT_API_DOCS_POLICY"
+    )
     log_style: str = Field(default="json", validation_alias="LOG_STYLE")
     log_color: bool = Field(default=False, validation_alias="LOG_COLOR")
 

@@ -32,6 +32,28 @@ owner creation consumes it atomically. After the first successful setup, a grant
 cannot be issued or used to replace the owner credentials. Never share a claim
 code, owner password, or private database path in public reports.
 
+## API documentation access
+
+The default `VAULT_API_DOCS_POLICY=local` restricts `/docs`, `/redoc`,
+`/openapi.json` and all documentation assets to a direct loopback client and
+loopback Host. Forwarded/proxy headers, remote peers and nonloopback hosts are
+not accepted. This check also applies when authentication is disabled and
+before CORS can handle a documentation request. The explicit `public` mode
+makes those documentation surfaces public; it does not change authentication
+or authorization for API data routes. Health, liveness and readiness remain
+separately public as documented in the README. OpenAPI generation from source
+does not require an HTTP documentation request.
+
+Documentation uses reviewed local Swagger UI/ReDoc bundles and no external CDN
+resources or persisted credentials. The docs pages restrict images, frames and
+network resources to avoid external requests. ReDoc alone requires dynamic
+inline style *elements* for its UI; that allowance is scoped to its HTML
+response, while script CSP, style attributes and the rest of Vault's CSP stay
+strict. No external worker permission is added. See
+[asset provenance and notices](api/assets/api_docs/README.md) for the exact
+versions, SHA-256 digests and single documented offline attribution-image
+replacement.
+
 ## Supported Versions
 
 Security fixes are accepted for the current `public-main` branch. If release

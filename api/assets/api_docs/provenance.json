@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "packages": [
+    {
+      "archive": "https://registry.npmjs.org/swagger-ui-dist/-/swagger-ui-dist-5.36.0.tgz",
+      "archive_integrity": "sha512-Lt6/Kb0gXmLdiabLhvso4VdJP9V7qJWB0zh0gzeXUV3+CMOTzMmvpJRSXN7EAjfwixwmoi9ezDbLHiexC7lA9A==",
+      "files": {
+        "swagger/LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream_path": "package/LICENSE"
+        },
+        "swagger/NOTICE": {
+          "sha256": "0d20d1adef18aee3f40dd258172155521ce702ac445cb5f7b7d60ed32dad2fb2",
+          "upstream_path": "package/NOTICE"
+        },
+        "swagger/favicon-32x32.png": {
+          "sha256": "3ed612f41e050ca5e7000cad6f1cbe7e7da39f65fca99c02e99e6591056e5837",
+          "upstream_path": "package/favicon-32x32.png"
+        },
+        "swagger/swagger-ui-bundle.js": {
+          "sha256": "b164c5a22535e40dae08c00271674a67e437ec195098c55fcedf8ffac7ac3c88",
+          "upstream_path": "package/swagger-ui-bundle.js"
+        },
+        "swagger/swagger-ui-bundle.js.LICENSE.txt": {
+          "sha256": "37eb6e7e59aed57b2c1acf076574b818ea07b74265717e0bd67b59e0baf9abbb",
+          "upstream_path": "package/swagger-ui-bundle.js.LICENSE.txt"
+        },
+        "swagger/swagger-ui.css": {
+          "sha256": "7eb9f5a125e4bc9b3f0b71869b66d1a3d7c501f972f53d44ef91c2ae6c5bda5e",
+          "upstream_path": "package/swagger-ui.css"
+        }
+      },
+      "license": "Apache-2.0",
+      "name": "swagger-ui-dist",
+      "repository": "https://github.com/swagger-api/swagger-ui",
+      "upstream_git_head": "d157bfe091710f3a21d4c3be55985293d84b6e57",
+      "version": "5.36.0"
+    },
+    {
+      "archive": "https://registry.npmjs.org/redoc/-/redoc-2.5.4.tgz",
+      "archive_integrity": "sha512-M6jWhG1qoBnH6TFmzJnstyCZ87HmOY/UzDm78mHiYihEdlV/YcS9ogOo1NlElnJMeLsyxHFe2yFc4sNjHTrABQ==",
+      "files": {
+        "redoc/LICENSE": {
+          "sha256": "d3026d549cf68ab7355bcfa85877bf8f845b3334a7efbfdc63936432fb34ff0e",
+          "upstream_path": "package/LICENSE"
+        },
+        "redoc/d87bcbdbea8f8f5aa26f.worker.js.LICENSE.txt": {
+          "sha256": "aa1f7119b828e7ac26dd17359a30fd698a1672fba879215271960bbc88201ac2",
+          "upstream_path": "package/bundles/d87bcbdbea8f8f5aa26f.worker.js.LICENSE.txt"
+        },
+        "redoc/redoc.standalone.js": {
+          "modification": {
+            "reason": "Prevent an automatic external Redocly logo request; retain its visible attribution text and link.",
+            "replace_once": {
+              "from": "https://cdn.redoc.ly/redoc/logo-mini.svg",
+              "to": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+            }
+          },
+          "sha256": "606e384c7757b02bf16f787a54cffe3a23dd197ecf2181ededa55f2a4c1b2865",
+          "upstream_path": "package/bundles/redoc.standalone.js",
+          "upstream_sha256": "dcaf76612bc4a3fbcc923a8966dee2f6146a5f32e5ce1b6f02dd60cbbf89500b"
+        },
+        "redoc/redoc.standalone.js.LICENSE.txt": {
+          "sha256": "eed602ec32e00b2b9df1984fbcc26a687b1b3193ec01961389c4b8439e6edf73",
+          "upstream_path": "package/bundles/redoc.standalone.js.LICENSE.txt"
+        }
+      },
+      "license": "MIT",
+      "name": "redoc",
+      "repository": "https://github.com/Redocly/redoc",
+      "upstream_git_head": "7a9ec49624529bd882eba29847343f2f916d923a",
+      "version": "2.5.4"
+    }
+  ],
+  "review": {
+    "date": "2026-12-28",
+    "direct_package_advisory_database": "GitHub Advisory Database API; npm affects query for swagger-ui-dist@5.36.0, swagger-ui@5.36.0, and redoc@2.5.4 returned no records.",
+    "scope": "Direct package/version advisories; this is not a transitive bundled dependency audit."
+  }
+}

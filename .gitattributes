@@ -1,0 +1,3 @@
+# Preserve reviewed vendor bytes and avoid whitespace-only churn in upstream distributions.
+api/assets/api_docs/swagger/** -text -whitespace linguist-vendored=true
+api/assets/api_docs/redoc/** -text -whitespace linguist-vendored=true
