@@ -22,6 +22,7 @@ from api.services.trusted_movies import get_untrusted_movie_ids, trusted_movie_q
 
 Level = Literal["none", "low", "moderate", "high", "unknown"]
 ISSUE = "gore_review"
+SCARES_ISSUE = "scares_review"
 STALE = "This card changed. Check the latest version before saving."
 
 
@@ -53,10 +54,13 @@ def inventory(db: Session) -> dict:
 
 
 def revision(db: Session, movie: Movie, actor: int) -> str:
-    # A new review fingerprint invalidates open cards even after A -> B -> A.
+    # A new gore or scares review fingerprint invalidates open cards even after A -> B -> A.
     last = db.scalar(
         select(MovieReviewCheck.issue_fingerprint)
-        .where(MovieReviewCheck.movie_id == movie.id, MovieReviewCheck.issue_type == ISSUE)
+        .where(
+            MovieReviewCheck.movie_id == movie.id,
+            MovieReviewCheck.issue_type.in_((ISSUE, SCARES_ISSUE)),
+        )
         .order_by(MovieReviewCheck.id.desc())
         .limit(1)
     )
@@ -106,8 +110,10 @@ def card(db: Session, mid: int, actor: int) -> dict:
     )
 
 
-def save(db: Session, mid: int, actor: int, proof: str, level: Level):
-    """Save only the specified movie-level gore label."""
+def save(
+    db: Session, mid: int, actor: int, proof: str, level: Level, *, scares: Level | None = None
+):
+    """Save checked content labels without altering other movie facts."""
     try:
         db.rollback()
         if db.get_bind().dialect.name == "sqlite":
@@ -131,6 +137,19 @@ def save(db: Session, mid: int, actor: int, proof: str, level: Level):
                 )
             )
             movie.gore_level = value
+        if scares is not None:
+            scare_value = None if scares == "unknown" else scares
+            if movie.scare_level != scare_value:
+                db.add(
+                    MovieReviewCheck(
+                        movie_id=mid,
+                        checked_by_profile_id=actor,
+                        issue_type=SCARES_ISSUE,
+                        issue_fingerprint=secrets.token_hex(32),
+                        decision=f"{movie.scare_level or 'unknown'}>{scares}",
+                    )
+                )
+                movie.scare_level = scare_value
         db.commit()
         return {"id": mid, "level": value}
     except HTTPException:

@@ -3,18 +3,21 @@ from __future__ import annotations
 # Shared picker/filter helpers for FastAPI and UI clients.
 
 from dataclasses import dataclass
+import re
 from typing import Iterable, Optional, Sequence, Tuple
 
 from fastapi import HTTPException, status
-from sqlalchemy import String, cast, func, or_
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Query
 
 from api.models.movie import Genre, Mood, Movie
-from api.models.person import Person, Role
+from api.models.person import Person, Role, RoleType
 from api.utils.query_params import parse_optional_non_negative_int
 from core.genres import search_terms_for_label
 from core.audience_policy import LIGHT_MOOD, SPOOKY_MOOD, family_predicate, mood_predicate
 from core.moods import normalize_mood_labels
+from core.person_identity import person_identity_ids
+from core.story_groups import STORY_GROUPS, story_group_predicate
 
 _ALLOWED_ORDERING = {
     "id_asc",
@@ -47,6 +50,13 @@ class MovieFilterParams:
     genres: Tuple[str, ...] = ()
     moods: Tuple[str, ...] = ()
     order_by: str = "title_asc"
+    actor_id: Optional[int] = None
+    director_id: Optional[int] = None
+    collection: Optional[str] = None
+    story_group: Optional[str] = None
+    owned_4k: bool = False
+    imdb_min: Optional[float] = None
+    rt_min: Optional[int] = None
 
     def to_cookie_payload(self, *, page: Optional[int] = None) -> dict[str, object]:
         payload: dict[str, object] = {
@@ -59,6 +69,12 @@ class MovieFilterParams:
             "runtime_max": self.runtime_max,
             "order_by": self.order_by,
         }
+        for key in ("actor_id", "director_id", "collection", "story_group", "imdb_min", "rt_min"):
+            value = getattr(self, key)
+            if value is not None:
+                payload[key] = value
+        if self.owned_4k:
+            payload["owned_4k"] = True
         if page is not None:
             payload["page"] = page
         return payload
@@ -120,9 +136,33 @@ def parse_movie_filters(
     genres: Optional[Sequence[str] | str],
     moods: Optional[Sequence[str] | str],
     order_by: Optional[str],
+    actor_id: Optional[str | int] = None,
+    director_id: Optional[str | int] = None,
+    collection: Optional[str] = None,
+    story_group: Optional[str] = None,
+    owned_4k: bool = False,
+    imdb_min: Optional[str | float] = None,
+    rt_min: Optional[str | int] = None,
 ) -> MovieFilterParams:
     if q is not None and len(q) > _MAX_SEARCH_QUERY_LENGTH:
         _raise_bad_filter(f"q must be {_MAX_SEARCH_QUERY_LENGTH} characters or fewer")
+    person_filters = {}
+    for field, value in (("actor_id", actor_id), ("director_id", director_id)):
+        if value is not None and value != "":
+            if not re.fullmatch(r"[1-9][0-9]{0,8}", str(value)):
+                _raise_bad_filter(f"Invalid {field}")
+            person_filters[field] = int(value)
+    if story_group and story_group not in STORY_GROUPS:
+        _raise_bad_filter("Unknown story group")
+    clean_collection = collection.strip() if isinstance(collection, str) else ""
+    if len(clean_collection) > 240:
+        _raise_bad_filter("Collection must be 240 characters or fewer")
+    imdb_value = str(imdb_min) if imdb_min is not None else ""
+    if imdb_value and not re.fullmatch(r"(?:[0-9](?:\.[0-9]0*)?|10(?:\.0+)?)", imdb_value):
+        _raise_bad_filter("IMDb minimum must be 0 to 10 with at most one decimal")
+    rt_value = parse_optional_non_negative_int(rt_min, "rt_min")
+    if rt_value is not None and rt_value > 100:
+        _raise_bad_filter("Rotten Tomatoes minimum must be 0 to 100")
     clean_q = q.strip() if q else None
     clean_year_min = parse_optional_non_negative_int(year_min, "year_min")
     clean_year_max = parse_optional_non_negative_int(year_max, "year_max")
@@ -163,6 +203,12 @@ def parse_movie_filters(
         genres=clean_genres,
         moods=clean_moods,
         order_by=clean_order,
+        collection=clean_collection or None,
+        story_group=story_group or None,
+        owned_4k=owned_4k,
+        imdb_min=float(imdb_value) if imdb_value else None,
+        rt_min=rt_value,
+        **person_filters,
     )
 
 
@@ -174,6 +220,31 @@ def _to_like_pattern(term: str) -> str:
 def apply_filters(
     query: Query, params: MovieFilterParams, *, library_audience_moods: bool = False
 ) -> Query:
+    if params.owned_4k:
+        query = query.filter(Movie.owned_4k.is_(True))
+    if params.imdb_min is not None:
+        query = query.filter(Movie.imdb_rating >= max(0, params.imdb_min - 0.05))
+    if params.rt_min is not None:
+        query = query.filter(Movie.rt_score >= params.rt_min)
+    if params.story_group:
+        query = query.filter(story_group_predicate(params.story_group, Movie))
+    if params.collection:
+        query = query.filter(
+            func.lower(func.trim(Movie.collection)) == func.lower(params.collection)
+        )
+    for person_id, role_type in (
+        (params.actor_id, RoleType.ACTOR),
+        (params.director_id, RoleType.DIRECTOR),
+    ):
+        if person_id is not None:
+            ids = person_identity_ids(query.session, person_id)
+            query = query.filter(
+                Movie.id.in_(
+                    select(Role.movie_id).where(
+                        Role.person_id.in_(ids), Role.role_type == role_type
+                    )
+                )
+            )
     if params.q:
         pattern = _to_like_pattern(params.q)
         query = query.filter(

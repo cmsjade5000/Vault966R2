@@ -21,6 +21,13 @@ def _get_kwargs(
     year_max: None | str | Unset = UNSET,
     runtime_min: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | Unset = False,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
@@ -87,6 +94,50 @@ def _get_kwargs(
     else:
         json_runtime_max = runtime_max
     params["runtime_max"] = json_runtime_max
+
+    json_actor_id: None | str | Unset
+    if isinstance(actor_id, Unset):
+        json_actor_id = UNSET
+    else:
+        json_actor_id = actor_id
+    params["actor_id"] = json_actor_id
+
+    json_director_id: None | str | Unset
+    if isinstance(director_id, Unset):
+        json_director_id = UNSET
+    else:
+        json_director_id = director_id
+    params["director_id"] = json_director_id
+
+    json_collection: None | str | Unset
+    if isinstance(collection, Unset):
+        json_collection = UNSET
+    else:
+        json_collection = collection
+    params["collection"] = json_collection
+
+    json_story_group: None | str | Unset
+    if isinstance(story_group, Unset):
+        json_story_group = UNSET
+    else:
+        json_story_group = story_group
+    params["story_group"] = json_story_group
+
+    params["owned_4k"] = owned_4k
+
+    json_imdb_min: None | str | Unset
+    if isinstance(imdb_min, Unset):
+        json_imdb_min = UNSET
+    else:
+        json_imdb_min = imdb_min
+    params["imdb_min"] = json_imdb_min
+
+    json_rt_min: None | str | Unset
+    if isinstance(rt_min, Unset):
+        json_rt_min = UNSET
+    else:
+        json_rt_min = rt_min
+    params["rt_min"] = json_rt_min
 
     params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
@@ -181,6 +232,13 @@ def sync_detailed(
     year_max: None | str | Unset = UNSET,
     runtime_min: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | Unset = False,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
 ) -> Response[ErrorResponse | MovieRead]:
     """Get Pick
 
@@ -194,6 +252,13 @@ def sync_detailed(
         year_max (None | str | Unset):
         runtime_min (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | Unset):  Default: False.
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -213,6 +278,13 @@ def sync_detailed(
         year_max=year_max,
         runtime_min=runtime_min,
         runtime_max=runtime_max,
+        actor_id=actor_id,
+        director_id=director_id,
+        collection=collection,
+        story_group=story_group,
+        owned_4k=owned_4k,
+        imdb_min=imdb_min,
+        rt_min=rt_min,
     )
 
     response = client.get_httpx_client().request(
@@ -234,6 +306,13 @@ def sync(
     year_max: None | str | Unset = UNSET,
     runtime_min: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | Unset = False,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
 ) -> ErrorResponse | MovieRead | None:
     """Get Pick
 
@@ -247,6 +326,13 @@ def sync(
         year_max (None | str | Unset):
         runtime_min (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | Unset):  Default: False.
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -267,6 +353,13 @@ def sync(
         year_max=year_max,
         runtime_min=runtime_min,
         runtime_max=runtime_max,
+        actor_id=actor_id,
+        director_id=director_id,
+        collection=collection,
+        story_group=story_group,
+        owned_4k=owned_4k,
+        imdb_min=imdb_min,
+        rt_min=rt_min,
     ).parsed
 
 
@@ -282,6 +375,13 @@ async def asyncio_detailed(
     year_max: None | str | Unset = UNSET,
     runtime_min: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | Unset = False,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
 ) -> Response[ErrorResponse | MovieRead]:
     """Get Pick
 
@@ -295,6 +395,13 @@ async def asyncio_detailed(
         year_max (None | str | Unset):
         runtime_min (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | Unset):  Default: False.
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -314,6 +421,13 @@ async def asyncio_detailed(
         year_max=year_max,
         runtime_min=runtime_min,
         runtime_max=runtime_max,
+        actor_id=actor_id,
+        director_id=director_id,
+        collection=collection,
+        story_group=story_group,
+        owned_4k=owned_4k,
+        imdb_min=imdb_min,
+        rt_min=rt_min,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -333,6 +447,13 @@ async def asyncio(
     year_max: None | str | Unset = UNSET,
     runtime_min: None | str | Unset = UNSET,
     runtime_max: None | str | Unset = UNSET,
+    actor_id: None | str | Unset = UNSET,
+    director_id: None | str | Unset = UNSET,
+    collection: None | str | Unset = UNSET,
+    story_group: None | str | Unset = UNSET,
+    owned_4k: bool | Unset = False,
+    imdb_min: None | str | Unset = UNSET,
+    rt_min: None | str | Unset = UNSET,
 ) -> ErrorResponse | MovieRead | None:
     """Get Pick
 
@@ -346,6 +467,13 @@ async def asyncio(
         year_max (None | str | Unset):
         runtime_min (None | str | Unset):
         runtime_max (None | str | Unset):
+        actor_id (None | str | Unset):
+        director_id (None | str | Unset):
+        collection (None | str | Unset):
+        story_group (None | str | Unset):
+        owned_4k (bool | Unset):  Default: False.
+        imdb_min (None | str | Unset):
+        rt_min (None | str | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -367,5 +495,12 @@ async def asyncio(
             year_max=year_max,
             runtime_min=runtime_min,
             runtime_max=runtime_max,
+            actor_id=actor_id,
+            director_id=director_id,
+            collection=collection,
+            story_group=story_group,
+            owned_4k=owned_4k,
+            imdb_min=imdb_min,
+            rt_min=rt_min,
         )
     ).parsed
