@@ -31,6 +31,7 @@ from api.db import SessionLocal  # noqa: E402
 from api.models.movie import Movie  # noqa: E402
 from api.models.person import Role  # noqa: E402,F401  # ensure mapper registration
 from api.services import movie_lookup  # noqa: E402
+from api.utils.artwork_urls import provider_artwork_url  # noqa: E402
 from scripts.backfill_db_backup import backup_active_sqlite_database  # noqa: E402
 
 
@@ -144,7 +145,7 @@ def select_backdrop_candidate(
 def build_backdrop_url(path: Optional[str]) -> Optional[str]:
     if not path:
         return None
-    return f"https://image.tmdb.org/t/p/w780{path}"
+    return provider_artwork_url(f"https://image.tmdb.org/t/p/w780{path}")
 
 
 def _with_retries(func, *, retries: int, backoff: float):
@@ -279,6 +280,7 @@ def main() -> int:
                     source = "title_search"
 
             action = "skipped"
+            proposed_url = provider_artwork_url(proposed_url)
             if proposed_url:
                 if args.apply and not args.dry_run:
                     movie.backdrop_url = proposed_url

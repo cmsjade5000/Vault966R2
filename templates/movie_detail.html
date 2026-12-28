@@ -16,9 +16,10 @@
     {% endif %}
   {%- endmacro %}
   <div class="backdrop">
-    {% if movie.backdrop_url %}
-    <img src="{{ movie.backdrop_url }}" alt="" data-detail-backdrop decoding="async" />
-    {% elif movie.poster_url %}
+    {% set safe_backdrop = provider_artwork_url(movie.backdrop_url) %}
+    {% if safe_backdrop %}
+    <img src="{{ safe_backdrop }}" alt="" data-detail-backdrop decoding="async" />
+    {% elif provider_artwork_url(movie.poster_url) %}
     <img src="/ui/posters/{{ movie.id }}/w342" alt="" data-detail-backdrop decoding="async" />
     {% endif %}
   </div>

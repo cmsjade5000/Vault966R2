@@ -86,7 +86,11 @@ the sign-in gate, not the authenticated movie view; verify the latter separately
 
 `--security-headers` checks the app's current CSP and key browser protection
 headers on the requested response; deliberate policy changes must update the
-check. HSTS is an HTTPS-only contract, not checked by this direct HTTP probe.
+check. Rendered movie and Health HTML documents have the exact approved artwork
+image-origin allowlist; JSON, login, and signed-out redirects keep the baseline
+policy. The verifier selects the expected CSP by route and response type, not
+by accepting either policy. HSTS is an HTTPS-only contract, not checked by
+this direct HTTP probe.
 `--sha256` detects stale content even when status and MIME are correct. For a
 static asset, use the hash of the expected artifact bytes; do not derive the
 expected digest by hashing the live response or an unreviewed checkout.

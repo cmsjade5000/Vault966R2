@@ -432,7 +432,16 @@ require_security_header() {
 verify_security_headers() {
   # This is the direct HTTP contract; HSTS applies only to HTTPS. Changes
   # to the application's security policy require reviewing this check too.
-  local csp="default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https:; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; font-src 'self' data:; frame-src https://www.youtube-nocookie.com; connect-src 'self'"
+  local image_sources="https:"
+  local route="${path%%\?*}"
+  if [[ "$normalized_actual_mime" == "text/html" ]]; then
+    case "$route" in
+      /ui/movies|/ui/movies/*|/ui/discover|/ui/discover/*|/ui/watchlist|/ui/watchlist/*|/ui/match|/ui/match/*|/ui/flags|/ui/flags/*|/ui/review|/ui/review/*|/ui/source-sync|/ui/source-sync/*|/ui/first-import|/ui/first-import/*|/ui/onboarding/import|/ui/onboarding/import/*)
+        image_sources="https://image.tmdb.org https://media.themoviedb.org https://m.media-amazon.com"
+        ;;
+    esac
+  fi
+  local csp="default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: $image_sources; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; font-src 'self' data:; frame-src https://www.youtube-nocookie.com; connect-src 'self'"
   require_security_header Content-Security-Policy "$csp"
   require_security_header X-Content-Type-Options nosniff
   require_security_header X-Frame-Options DENY

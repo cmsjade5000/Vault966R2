@@ -29,6 +29,7 @@ from api.services.movie_lookup import (
 from api.services.poster_cache import cache_movie_posters_safely, is_cacheable_poster_source
 from api.services.profiles import ROLE_ADMIN
 from api.utils.providers import merge_providers
+from api.utils.artwork_urls import provider_artwork_url
 from core.genres import split_and_normalize
 from core.movie_metadata import MovieMetadata
 from core.vault_ids import next_vault_id
@@ -119,6 +120,11 @@ class ManualMoviePreviewResponse(BaseModel):
     tmdb_payload_sha: Optional[str] = None
     omdb_payload_sha: Optional[str] = None
 
+    @field_validator("poster_url", "backdrop_url", mode="before")
+    @classmethod
+    def _safe_preview_artwork(cls, value: object) -> str | None:
+        return provider_artwork_url(value)
+
 
 def _ensure_genres(session: Session, names: List[str]) -> List[Genre]:
     genres: List[Genre] = []
@@ -202,6 +208,13 @@ def manual_add_movie(
             metadata_dict = {}
         except MovieLookupError:
             metadata_dict = {}
+        # Untrusted provider artwork is optional; do not invalidate otherwise
+        # usable metadata when its image source is unsupported.
+        metadata_dict = {
+            **metadata_dict,
+            "poster_url": provider_artwork_url(metadata_dict.get("poster_url")),
+            "backdrop_url": provider_artwork_url(metadata_dict.get("backdrop_url")),
+        }
 
     try:
         metadata = MovieMetadata.from_mapping(metadata_dict or {})

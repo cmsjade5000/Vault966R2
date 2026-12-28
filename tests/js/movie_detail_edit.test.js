@@ -71,3 +71,25 @@ test("rejects an empty title and normalizes genre input", () => {
     /Title cannot be empty/,
   );
 });
+
+test("does not resubmit a historical unsupported poster on another edit", () => {
+  const { buildMovieUpdate } = loadSupport();
+  const payload = buildMovieUpdate(
+    {
+      title: "Synthetic",
+      runtime: 90,
+      poster_url: " https://example.invalid/old.jpg ",
+      plot: "",
+      genres: [],
+    },
+    {
+      title: "Synthetic",
+      year: "",
+      runtime: "91",
+      poster_url: " https://example.invalid/old.jpg ",
+      plot: "",
+      genres: "",
+    },
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(payload)), { runtime: 91 });
+});

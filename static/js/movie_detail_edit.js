@@ -19,7 +19,7 @@
     const payload = {};
     const title = values.title.trim();
     if (!title) throw new Error("Title cannot be empty.");
-    if (title !== (detail.title || "")) payload.title = title;
+    if (title !== String(detail.title || "").trim()) payload.title = title;
 
     ["year", "runtime"].forEach((key) => {
       const raw = values[key].trim();
@@ -32,7 +32,7 @@
 
     ["plot", "poster_url"].forEach((key) => {
       const value = values[key].trim();
-      if (value !== (detail[key] || "")) payload[key] = value;
+      if (value !== String(detail[key] || "").trim()) payload[key] = value;
     });
 
     const genres = parseGenresInput(values.genres);
@@ -402,11 +402,14 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!response.ok) throw new Error("Update failed");
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(error.message || "Could not save changes—try again?");
+        }
         window.showToast?.("Movie updated.");
         window.location.reload();
-      } catch {
-        setStatus("Could not save changes—try again?", true);
+      } catch (error) {
+        setStatus(error.message || "Could not save changes—try again?", true);
       } finally {
         setPending(submitButton, false);
       }

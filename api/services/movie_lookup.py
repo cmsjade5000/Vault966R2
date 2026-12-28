@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from api.config import settings
 from api.utils.provider_errors import format_provider_error
+from api.utils.artwork_urls import provider_artwork_url
 from api.models.movie import Movie
 from api.utils.omdb import extract_rotten_tomatoes_score, parse_imdb_rating, parse_imdb_votes
 from api.utils.providers import merge_providers
@@ -33,7 +34,7 @@ class MovieLookupUnavailable(Exception):
 def _build_image_url(path: str | None, size: str) -> str | None:
     if not path:
         return None
-    return f"https://image.tmdb.org/t/p/{size}{path}"
+    return provider_artwork_url(f"https://image.tmdb.org/t/p/{size}{path}")
 
 
 def _extract_image_path(detail: Dict, primary_key: str, fallback_key: str) -> str | None:
@@ -272,8 +273,8 @@ def _enrich_with_omdb(candidate: Dict, omdb_data: Optional[Dict]) -> None:
         candidate["synopsis"] = plot
         candidate["overview"] = plot
 
-    poster = omdb_data.get("Poster")
-    if poster and poster != "N/A":
+    poster = provider_artwork_url(omdb_data.get("Poster"))
+    if poster:
         candidate["poster_url"] = poster
 
     runtime_value = omdb_data.get("Runtime")
@@ -598,9 +599,7 @@ def lookup_omdb_candidates(
                 runtime = int(str(runtime_value).split()[0])
             except (TypeError, ValueError):
                 runtime = None
-        poster = str(detail.get("Poster") or "").strip()
-        if poster == "N/A" or not poster.startswith("https://"):
-            poster = ""
+        poster = provider_artwork_url(detail.get("Poster"))
         candidate = {
             "title": matched_title or title,
             "year": matched_year,
@@ -693,8 +692,8 @@ def lookup_local_candidates(
                 "overview": movie.plot or "",
                 "tmdb_id": movie.tmdb_id,
                 "imdb_id": movie.imdb_id,
-                "poster_url": movie.poster_url,
-                "backdrop_url": movie.backdrop_url,
+                "poster_url": provider_artwork_url(movie.poster_url),
+                "backdrop_url": provider_artwork_url(movie.backdrop_url),
                 "genres": genres,
                 "source": "vault",
                 "vault_id": movie.id,

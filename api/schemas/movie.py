@@ -15,6 +15,7 @@ from api.models.person import RoleType
 from api.schemas.person import PersonRead
 from api.schemas import movie_inputs as inputs
 from api.utils.providers import split_providers
+from api.utils.artwork_urls import provider_artwork_url
 from core.enriched_csv import (
     countries_display_from_iso,
     languages_display_from_iso,
@@ -234,6 +235,11 @@ class MovieLookupCandidate(BaseModel):
     where_to_watch: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
     certificate: Optional[str] = None
+
+    @field_validator("poster_url", "backdrop_url", mode="before")
+    @classmethod
+    def _safe_candidate_artwork(cls, value: object) -> str | None:
+        return provider_artwork_url(value)
 
 
 class MovieLookupResponse(BaseModel):
