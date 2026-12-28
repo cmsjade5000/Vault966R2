@@ -1084,12 +1084,13 @@
   }
 
   .login-field input {
-    min-height: 1.85rem;
+    /* Retain a comfortable target in short, landscape layouts. */
+    min-height: 44px;
     padding: 0.38rem 0.62rem;
   }
 
   .login-button {
-    min-height: 2.35rem;
+    min-height: 44px;
     padding: 0.45rem 0.78rem;
   }
 

@@ -49,7 +49,7 @@ def test_library_and_flic_share_audience_and_mood_rules(client, db_session):
         return {row["id"] for row in ask_flic.search(db_session, prompt)["items"]}
 
     overlay = client.get("/ui/movies").text
-    assert "<h3>Audience</h3>" in overlay
+    assert '<h3 id="filter-audience-heading">Audience</h3>' in overlay
     assert re.search(r'data-filter-value="Family"[^>]+>Family-friendly</button>', overlay)
     assert 'data-filter-value="Spooky"' in overlay
     assert library(moods="Family,Spooky", genres="Horror") == flic("family spooky horror") == {501}
