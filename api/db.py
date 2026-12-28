@@ -274,8 +274,10 @@ def _ensure_sqlite_movie_columns() -> None:
             for name, ddl in additions.items():
                 if name not in existing_columns:
                     connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        # SQLite permits NULL in a non-rowid PRIMARY KEY unless NOT NULL is explicit.
+        # Keep new repair-created tables aligned with model key constraints.
         connection.execute(text("""CREATE TABLE IF NOT EXISTS profile_archive_batches (
-            id TEXT PRIMARY KEY,
+            id TEXT NOT NULL PRIMARY KEY,
             previous_setup_completed BOOLEAN NOT NULL,
             previous_completed_at TIMESTAMP,
             previous_owner_profile_id INTEGER,
@@ -448,7 +450,7 @@ def _ensure_sqlite_movie_columns() -> None:
         if not ai_cache_exists:
             connection.execute(text("""
                     CREATE TABLE ai_cache (
-                        cache_key TEXT PRIMARY KEY,
+                        cache_key TEXT NOT NULL PRIMARY KEY,
                         value JSON NOT NULL,
                         expires_at TIMESTAMP NULL,
                         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -541,7 +543,7 @@ def _ensure_sqlite_movie_columns() -> None:
         if not retired_vault_ids_exists:
             connection.execute(text("""
                     CREATE TABLE retired_vault_ids (
-                        vault_id TEXT PRIMARY KEY,
+                        vault_id TEXT NOT NULL PRIMARY KEY,
                         retired_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         source TEXT NOT NULL,
                         reason TEXT,
