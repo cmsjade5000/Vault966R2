@@ -253,7 +253,7 @@ def test_movies_grid_filters_by_mood(client: TestClient) -> None:
     response = client.get("/ui/movies", params={"moods": "Moody"})
     assert response.status_code == 200
     html = response.text
-    assert "<h3>Moods</h3>" in html
+    assert '<h3 id="filter-moods-heading">Moods</h3>' in html
     assert 'data-filter-group="moods"' in html
     assert (
         'data-filter-value="Atmospheric" data-dialog-toggle aria-pressed="false"'
@@ -658,7 +658,10 @@ def test_library_search_is_prominent_and_searches_identity_fields(
     assert '<p id="edit-dialog-description">Update this movie\'s metadata.</p>' in page.text
     assert page.text.count('data-dialog-toggle aria-pressed="false"') >= 4
     assert 'data-year-range="" data-dialog-toggle aria-pressed="false"' in page.text
-    assert 'data-runtime-max="custom" data-dialog-toggle aria-pressed="false"' in page.text
+    assert (
+        'data-runtime-max="custom" aria-label="Custom runtime" data-dialog-toggle aria-pressed="false"'
+        in page.text
+    )
     assert 'id="year-custom" hidden' in page.text
     assert 'id="runtime-custom" hidden' in page.text
     assert 'id="fliclists"' in page.text
@@ -687,6 +690,31 @@ def test_library_search_is_prominent_and_searches_identity_fields(
     assert "Blade Runner" in by_vault_id.text
     assert "Blade Runner" in by_year.text
     assert "Blade Runner" in by_person.text
+
+
+def test_library_filter_groups_and_custom_fields_have_distinct_accessible_names(
+    client: TestClient,
+) -> None:
+    page = client.get("/ui/movies")
+    assert page.status_code == 200
+    for group, name in (
+        ("genres", "Genres"),
+        ("moods", "Moods"),
+        ("decade", "Decade"),
+        ("runtime", "Runtime"),
+        ("audience", "Audience"),
+    ):
+        heading = f"filter-{group}-heading"
+        assert f'<h3 id="{heading}">{name}</h3>' in page.text
+        assert page.text.count(f'role="group" aria-labelledby="{heading}"') == 1
+    for field, label in (
+        ("year-custom-min", "From year"),
+        ("year-custom-max", "To year"),
+        ("runtime-custom-input", "Max minutes (runtime)"),
+    ):
+        assert f'id="{field}" aria-label="{label}" type="number"' in page.text
+    assert 'data-year-range="custom" aria-label="Custom year range"' in page.text
+    assert 'data-runtime-max="custom" aria-label="Custom runtime"' in page.text
 
 
 def test_top_movies_page_has_one_main_landmark(client: TestClient) -> None:

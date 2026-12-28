@@ -102,3 +102,24 @@ def test_ipad_filter_apply_button_does_not_use_cyclic_percentage_height() -> Non
     assert "max-height: 44px" in apply_rule
     assert "min-height: 44px" in apply_rule
     assert "min-height: 100%" not in apply_rule
+
+
+def test_short_landscape_login_keeps_44px_targets() -> None:
+    login_css = (ROOT / "static/css/login.css").read_text(encoding="utf-8")
+    compact = login_css.split("@media (max-height: 820px) and (min-width: 721px)", 1)[1]
+    compact = compact.split("@media", 1)[0]
+    for selector in (".login-field input", ".login-button"):
+        rule = compact.split(selector + " {", 1)[1].split("}", 1)[0]
+        assert "min-height: 44px;" in rule
+
+
+def test_phone_health_navigation_wraps_all_links_instead_of_hiding_them() -> None:
+    movies_css = (ROOT / "static/css/movies.css").read_text(encoding="utf-8")
+    rule = movies_css.split("@media (max-width: 620px) {", 1)[1]
+    # The mobile-only rule keeps all anchors visible in normal document flow.
+    nav = rule.split(".health-section-nav {", 1)[1].split("}", 1)[0]
+    assert "flex-wrap: wrap;" in nav
+    assert "overflow: visible;" in nav
+    assert "position: static;" in nav
+    links = rule.split(".health-section-nav a {", 1)[1].split("}", 1)[0]
+    assert "min-height: 44px;" in links

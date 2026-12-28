@@ -4105,6 +4105,20 @@ body.filters-open {
   text-align: center;
 }
 
+/* Show every section at phone widths, rather than hiding links beyond a
+   scrollbar that touch browsers often conceal. Keep larger layouts intact. */
+@media (max-width: 620px) {
+  .health-section-nav {
+    flex-wrap: wrap;
+    overflow: visible;
+    position: static;
+  }
+
+  .health-section-nav a {
+    min-height: 44px;
+  }
+}
+
 .health-section {
   display: grid;
   gap: 1rem;
