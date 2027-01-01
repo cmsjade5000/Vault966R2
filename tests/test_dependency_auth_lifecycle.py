@@ -177,3 +177,30 @@ def test_only_archived_credentials_do_not_reopen_profiles_or_complete_setup(clie
     response = client.get("/login", follow_redirects=False)
     assert response.status_code == 302 and response.headers["location"] == "/setup"
     assert personal_state.query(Profile).count() == 3
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/profiles", "/api/assistant?q=synthetic&limit=1", "/ui/movies"]
+)
+def test_automatic_head_routes_preserve_personal_authentication(client, personal_state, path):
+    expected = 302 if path.startswith("/ui/") else 401
+    for token in (
+        None,
+        create_session_token(1, secret=SECRET, ttl_seconds=3600, revision=1),
+        create_session_token(5, secret=SECRET, ttl_seconds=3600, revision=1),
+    ):
+        client.cookies.clear()
+        if token:
+            client.cookies.set(SESSION_COOKIE_NAME, token)
+        response = client.head(path, follow_redirects=False)
+        assert response.status_code == expected
+        assert response.content == b""
+        if expected == 302:
+            assert response.headers["location"] == "/login"
+    client.cookies.clear()
+    client.cookies.set(
+        SESSION_COOKIE_NAME, create_session_token(5, secret=SECRET, ttl_seconds=3600, revision=2)
+    )
+    response = client.head(path, follow_redirects=False)
+    assert response.status_code == 200
+    assert response.content == b""
