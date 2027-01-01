@@ -15,6 +15,7 @@ from api.config import settings
 from api.db import SessionLocal
 from api.models.maintenance import MaintenanceJob
 from api.models.movie import Movie
+from api.services.maintenance_runner import MaintenanceRunner
 from api.utils.provider_errors import sanitize_provider_diagnostic
 from core.genres import split_and_normalize
 from core.moods import DEFAULT_MAX_MOODS, DEFAULT_MIN_SCORE, score_moods
@@ -106,14 +107,8 @@ def _release_lock() -> None:
 
 
 def request_cancel() -> Tuple[bool, dict]:
-    status = load_status()
-    if status.get("state") != "running":
-        return False, status
-    status["cancel_requested"] = True
-    status["cancel_requested_at"] = _utc_now()
-    status["last_error"] = "cancellation requested"
-    save_status(status)
-    return True, status
+    """Request cooperative cancellation of a running maintenance job."""
+    return _maintenance_runner().request_cancel()
 
 
 def _cancel_requested() -> bool:
@@ -506,6 +501,7 @@ def _missing_artwork_preview(db: Session, field_name: str) -> tuple[int, list[st
 
 
 def build_update_preview(db: Session) -> dict[str, Any]:
+    """Read-only dry run; does not claim a lock or execute any task."""
     provider_access = {
         "tmdb": _env_has_any(["TMDB_API_KEY"]),
         "omdb": _env_has_any(["OMDB_API_KEY"]),
@@ -598,100 +594,24 @@ def start_update(
     return True, status
 
 
+def _maintenance_runner() -> MaintenanceRunner:
+    """Bind runner ports at call time; the service retains I/O and lock ownership."""
+    return MaintenanceRunner(
+        tasks_for=_task_list_for,
+        load_status=load_status,
+        save_status=save_status,
+        now=_utc_now,
+        cancel_requested=_cancel_requested,
+        report_meta=_report_meta,
+        provider_available=_env_has_any,
+        script_exists=lambda relative: (ROOT_DIR / relative).exists(),
+        execute=_run_task,
+        append_run=_append_run,
+        finish_job_record=finish_job_record,
+        release_lock=_release_lock,
+    )
+
+
 def run_update_tasks(task_id: str | None = None, record_job: bool = False) -> dict:
-    try:
-        tasks = _task_list_for(task_id)
-        status = load_status()
-        status["state"] = "running"
-        status["task_id"] = task_id or status.get("task_id") or "all"
-        status["last_run_started"] = status.get("last_run_started") or _utc_now()
-        status["last_run_finished"] = None
-        status["last_error"] = None
-        status["steps"] = []
-        save_status(status)
-
-        success = True
-        cancelled = False
-        for task in tasks:
-            if _cancel_requested():
-                cancelled = True
-                status = load_status()
-                break
-
-            step = {
-                "id": task["id"],
-                "name": task["name"],
-                "status": "pending",
-                "summary": "",
-                "finished_at": None,
-                "report": _report_meta(task),
-            }
-
-            requires_any = task.get("requires_any")
-            if requires_any and not _env_has_any(requires_any):
-                step["status"] = "skipped"
-                step["summary"] = "missing API key"
-                step["finished_at"] = _utc_now()
-                status["steps"].append(step)
-                save_status(status)
-                if _cancel_requested():
-                    cancelled = True
-                    status = load_status()
-                    break
-                continue
-
-            script_path = ROOT_DIR / task["cmd"][0]
-            if not script_path.exists():
-                step["status"] = "skipped"
-                step["summary"] = "script missing"
-                step["finished_at"] = _utc_now()
-                status["steps"].append(step)
-                save_status(status)
-                if _cancel_requested():
-                    cancelled = True
-                    status = load_status()
-                    break
-                continue
-
-            code, summary = _run_task(task["cmd"])
-            if code == 0:
-                step["status"] = "success"
-                step["summary"] = summary
-            else:
-                step["status"] = "failed"
-                step["summary"] = summary or f"exit code {code}"
-                success = False
-            current_status = load_status()
-            if current_status.get("cancel_requested"):
-                status["cancel_requested"] = True
-                status["cancel_requested_at"] = current_status.get("cancel_requested_at")
-            step["finished_at"] = _utc_now()
-            status["steps"].append(step)
-            save_status(status)
-
-            if not success:
-                status["last_error"] = f"{task['name']} failed"
-                break
-
-            if _cancel_requested():
-                cancelled = True
-                status = load_status()
-                break
-
-        status["last_run_finished"] = _utc_now()
-        if cancelled:
-            status["state"] = "cancelled"
-            status["last_error"] = "maintenance cancelled"
-            status["cancel_requested"] = False
-        elif success:
-            status["state"] = "success"
-            status["last_success_at"] = status["last_run_finished"]
-        else:
-            status["state"] = "failed"
-        _append_run(status)
-        if record_job:
-            finish_job_record(status)
-        save_status(status)
-        return status
-    finally:
-        _release_lock()
+    """Apply a prepared job; previews never execute maintenance tasks."""
+    return _maintenance_runner().apply(task_id, record_job)
