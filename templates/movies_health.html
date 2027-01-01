@@ -13,6 +13,8 @@
           <strong>{{ total_review_count }}</strong>
           {{ "item needs" if total_review_count == 1 else "items need" }} review
         </p>
+        {% set release = release_display() %}
+        <p data-release-version>{{ release.label }}{% if release.date %} · {{ release.date }} UTC{% endif %}{% if release.build %} · Build {{ release.build }}{% endif %}</p>
       </div>
     </header>
   </section>

@@ -3,6 +3,11 @@
 This workflow builds the main app from a clean commit and installs its exact hashed
 Python lock into a new release directory. The release manifest identifies the source
 commit/tree, code and file modes, dependency lock, schema contract and Alembic head.
+The version displayed in the authenticated profile menu is generated from the
+reviewed source commit's UTC timestamp (YYYY.MM.DD.HHMMSS), not the time of
+installation, so repeated builds of the same commit keep the same number.
+Vault Health shows the exact release ID as well. Older manifests without a version
+show their build identifier; source checkouts show Development build.
 The target is macOS arm64 with Python 3.12. This public source branch excludes the
 Board prototype, collection snapshots, artwork and model. Generic catalog export
 helpers remain to preserve the installed main app's runtime file set; they contain
@@ -133,3 +138,7 @@ so release tests exercise the same runtime versions.
 Keep formatter/linter pre-commit revisions aligned with `requirements-dev.txt`.
 CI checks both direct requirements files against their locks; do not bypass that
 guard when a dependency update changes an intended version.
+
+### Numbered consolidated releases
+
+The user-facing release number starts at **1.00** and is stored in `api/release-number.txt`. Before preparing a subsequent consolidated release, run `python scripts/vault_release.py bump-version` once, review and commit that change with the release changes. Do not bump for ordinary PRs or repeated candidate builds. The builder binds the number to the immutable payload hash, and generates the exact UTC source-commit date independently. Vault Health shows both the date and build ID; old manifests remain readable. This keeps repeated builds of one reviewed commit deterministic.

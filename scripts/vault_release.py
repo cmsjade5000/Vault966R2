@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import ast
 import gzip
 import hashlib
@@ -56,6 +57,21 @@ def payload_identity(hashes: dict, modes: dict) -> str:
 
 def validate_manifest(manifest: dict) -> None:
     hashes, modes = manifest["files"], manifest["modes"]
+    version = manifest.get("version")
+    if version is not None and (
+        not isinstance(version, str)
+        or not re.fullmatch(r"[0-9]{4}(?:\.[0-9]{2}){2}\.[0-9]{6}", version)
+    ):
+        raise ReleaseError("Invalid release version.")
+    display_version = manifest.get("display_version")
+    if "api/release-number.txt" in hashes or display_version is not None:
+        if (
+            not isinstance(display_version, str)
+            or not re.fullmatch(r"[1-9][0-9]*\.[0-9]{2}", display_version)
+            or len(display_version) > 12
+            or hashes.get("api/release-number.txt") != digest((display_version + "\n").encode())
+        ):
+            raise ReleaseError("Invalid numbered release identity.")
     if (
         manifest.get("format") != 1
         or not re.fullmatch(r"[0-9a-f]{40}", manifest["source_commit"])
@@ -119,6 +135,9 @@ def build(output: Path) -> dict:
                                 parents.update(item if isinstance(item, tuple) else [item])
     manifest = {
         "format": 1,
+        "version": datetime.fromtimestamp(
+            int(run(["git", "show", "-s", "--format=%ct", head])), timezone.utc
+        ).strftime("%Y.%m.%d.%H%M%S"),
         "release_id": f"{head[:12]}-{payload_digest[:12]}",
         "source_commit": head,
         "source_tree": run(["git", "rev-parse", "HEAD^{tree}"]),
@@ -133,6 +152,8 @@ def build(output: Path) -> dict:
         "component": "main-macos-app",
         "exclusions": ["secrets", "databases", "logs", "private imports", "Board catalogs/assets"],
     }
+    if "api/release-number.txt" in payload:
+        manifest["display_version"] = payload["api/release-number.txt"].decode("ascii").rstrip("\n")
     if len(manifest["alembic_heads"]) != 1:
         raise ReleaseError("Expected one Alembic head.")
     validate_manifest(manifest)
@@ -475,9 +496,28 @@ def rollback(receipt: Path, stopped: bool, allow_live: bool) -> None:
         raise
 
 
+def bump_release_number() -> str:
+    """Advance the reviewed source number once for a new consolidated release."""
+    path = ROOT / "api/release-number.txt"
+    previous = path.read_text()
+    if not re.fullmatch(r"[1-9][0-9]*\.[0-9]{2}\n", previous):
+        raise ReleaseError("Invalid current numbered release.")
+    major, minor = map(int, previous.strip().split("."))
+    if minor == 99:
+        major, minor = major + 1, 0
+    else:
+        minor += 1
+    candidate = f"{major}.{minor:02d}"
+    if len(candidate) > 12:
+        raise ReleaseError("Numbered release overflow.")
+    path.write_text(candidate + "\n")
+    return candidate
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("bump-version")
     p = sub.add_parser("build")
     p.add_argument("--output", type=Path, required=True)
     p = sub.add_parser("verify")
@@ -508,7 +548,9 @@ def main() -> None:
     p.add_argument("--allow-live-target", action="store_true")
     args = parser.parse_args()
     try:
-        if args.command == "build":
+        if args.command == "bump-version":
+            print(bump_release_number())
+        elif args.command == "build":
             print(json.dumps(build(args.output), indent=2))
         elif args.command == "verify":
             print(json.dumps(read_artifact(args.artifact)[0], indent=2))

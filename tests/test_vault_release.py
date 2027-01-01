@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -64,7 +65,41 @@ def test_build_is_reproducible_and_excludes_runtime_data(artifact_repo, tmp_path
     assert artifact.read_bytes() == second.read_bytes()
     checked, entries = release.read_artifact(artifact)
     assert checked["alembic_heads"] == ["b"]
+    assert checked["version"] == manifest["version"]
+    assert len(checked["version"].split(".")) == 4
     assert not any("board-companion" in name or ".env" in name for name in entries)
+
+
+def test_release_version_tracks_reviewed_commit_and_keeps_legacy_compatible(
+    artifact_repo, tmp_path
+):
+    _, manifest = artifact_repo
+    legacy = dict(manifest)
+    legacy.pop("version")
+    release.validate_manifest(legacy)
+    with pytest.raises(release.ReleaseError, match="Invalid release version"):
+        release.validate_manifest({**manifest, "version": "<unsafe>"})
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "commit",
+            "--allow-empty",
+            "--date=2027-01-01T12:34:56Z",
+            "-qm",
+            "next release",
+        ],
+        cwd=release.ROOT,
+        env={**os.environ, "GIT_COMMITTER_DATE": "2027-01-01T12:34:56Z"},
+        check=True,
+        capture_output=True,
+    )
+    new = release.build(tmp_path / "new.tar.gz")
+    assert new["version"] == "2027.01.01.123456"
+    assert new["release_id"] != manifest["release_id"]
 
 
 def test_build_rejects_uncommitted_source(artifact_repo, tmp_path):
@@ -351,3 +386,42 @@ def test_release_startup_rejects_wrong_database_binding_before_connecting(tmp_pa
     (app_root / "vault.db").symlink_to(fixture_database)
     db.verify_release_sqlite_schema()
     fixture_engine.dispose()
+
+
+def test_numbered_release_is_bound_to_payload_and_advances_only_on_request(artifact_repo, tmp_path):
+    _, _ = artifact_repo
+    number = release.ROOT / "api/release-number.txt"
+    number.write_text("1.00\n")
+
+    def commit_number():
+        subprocess.run(["git", "add", "api/release-number.txt"], cwd=release.ROOT, check=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "commit",
+                "-qm",
+                "numbered release",
+            ],
+            cwd=release.ROOT,
+            check=True,
+        )
+
+    commit_number()
+    manifest = release.build(tmp_path / "numbered.tar.gz")
+    assert manifest["display_version"] == "1.00"
+    assert release.build(tmp_path / "repeat.tar.gz") == manifest
+    with pytest.raises(release.ReleaseError, match="Invalid numbered release identity"):
+        release.validate_manifest({**manifest, "display_version": "1.01"})
+    with pytest.raises(release.ReleaseError, match="Invalid numbered release identity"):
+        release.validate_manifest({k: v for k, v in manifest.items() if k != "display_version"})
+    assert release.bump_release_number() == "1.01"
+    with pytest.raises(release.ReleaseError, match="Commit"):
+        release.build(tmp_path / "dirty.tar.gz")
+    commit_number()
+    assert release.build(tmp_path / "next.tar.gz")["display_version"] == "1.01"
+    number.write_text("1.99\n")
+    assert release.bump_release_number() == "2.00"
