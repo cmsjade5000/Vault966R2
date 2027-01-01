@@ -53,7 +53,9 @@ process_is_running() {
 
   local state
   if ! state="$(ps -o state= -p "$pid" 2>/dev/null)"; then
-    return 0
+    # The process may have exited between kill -0 and ps.
+    kill -0 "$pid" 2>/dev/null
+    return $?
   fi
   state="${state//[[:space:]]/}"
   [[ -n "$state" && "$state" != Z* ]]
@@ -141,6 +143,10 @@ monitor_pid=$!
 
 while child_is_running; do
   if ! process_is_running "$monitor_pid"; then
+    # Both processes may have exited naturally since the first child probe.
+    if ! child_is_running; then
+      break
+    fi
     echo "Vault health monitor stopped unexpectedly; terminating Vault." >&2
     terminate_child
     break
