@@ -575,6 +575,90 @@ def test_runtime_preserves_child_exit_status(tmp_path: Path) -> None:
     assert "health monitor stopped unexpectedly" not in result.stderr
 
 
+def test_runtime_child_exits_between_supervisor_probes(tmp_path: Path) -> None:
+    child_pid_file = tmp_path / "child.pid"
+    release = tmp_path / "release"
+    monitor_stopped = tmp_path / "monitor-stopped"
+    env = runtime_env(
+        tmp_path,
+        f"""\
+        #!/usr/bin/env bash
+        printf '%s\\n' "$$" > {shlex.quote(str(child_pid_file))}
+        while [[ ! -f {shlex.quote(str(release))} ]]; do sleep 0.01; done
+        exit 23
+        """,
+        curl_exit=0,
+    )
+    # Synchronize the child's normal exit with the supervisor's monitor probe.
+    # The monitor in turn observes the stopped child and exits normally.
+    write_executable(
+        tmp_path / "bin" / "ps",
+        f"""\
+        #!/usr/bin/env bash
+        for ((i=0; i<100; i++)); do
+          [[ -s {shlex.quote(str(child_pid_file))} ]] && break
+          sleep 0.01
+        done
+        child_pid=$(cat {shlex.quote(str(child_pid_file))})
+        target="${{!#}}"
+        if [[ "$target" != "$child_pid" ]]; then
+          touch {shlex.quote(str(release))}
+          for ((i=0; i<100; i++)); do
+            state=$(/bin/ps -o state= -p "$target" 2>/dev/null)
+            state="${{state//[[:space:]]/}}"
+            if [[ -z "$state" || "$state" == Z* ]]; then
+              touch {shlex.quote(str(monitor_stopped))}
+              printf 'Z\\n'
+              exit 0
+            fi
+            sleep 0.01
+          done
+          exit 1
+        fi
+        exec /bin/ps "$@"
+        """,
+    )
+    result = subprocess.run(
+        ["/bin/bash", str(RUNTIME)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert release.exists()
+    assert monitor_stopped.exists()
+    assert result.returncode == 23, result.stderr
+    assert "health monitor stopped unexpectedly" not in result.stderr, result.stderr
+
+
+def test_runtime_terminates_child_when_monitor_really_dies(tmp_path: Path) -> None:
+    env = runtime_env(
+        tmp_path,
+        """\
+        #!/usr/bin/env bash
+        while true; do sleep 0.05; done
+        """,
+        curl_exit=0,
+    )
+    # Kill only the isolated monitor process that invokes this fake curl.
+    write_executable(
+        tmp_path / "bin" / "curl",
+        """\
+        #!/usr/bin/env bash
+        kill -KILL "$PPID"
+        """,
+    )
+    result = subprocess.run(
+        ["/bin/bash", str(RUNTIME)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert result.returncode != 0
+    assert "health monitor stopped unexpectedly" in result.stderr
+
+
 def test_runtime_ignores_forwarded_headers_without_trusted_proxy_config(
     tmp_path: Path,
 ) -> None:
