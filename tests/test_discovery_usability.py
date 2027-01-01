@@ -419,6 +419,9 @@ def test_discover_rotation_changes_fallback_membership(db_session, monkeypatch) 
 
 
 def test_discover_rotation_breaks_large_cutoff_ties(db_session, monkeypatch) -> None:
+    # Pin the Eastern calendar day: a valid daily shuffle can otherwise happen
+    # to select only IDs within the initial cutoff, despite considering all ties.
+    monkeypatch.setattr(discover_module, "_discover_day", lambda: date(2026, 12, 29))
     db_session.add_all(
         [
             Movie(
