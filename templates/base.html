@@ -167,6 +167,8 @@
               <form method="post" action="/logout" data-vault-busy-message="Locking the Vault…">
                 <button class="profile-menu__item" type="submit">Log out</button>
               </form>
+              <div class="profile-menu__divider" aria-hidden="true"></div>
+              <p class="profile-menu__heading" data-release-version>{{ release_display().label }}</p>
             </div>
           </details>
           {% endif %}
